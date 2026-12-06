@@ -1,111 +1,264 @@
 # powerbi-agent-kit
 
-[English](README.md) | 简体中文
+[![CI](https://github.com/ryangucheng2022-sudo/powerbi-agent-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/ryangucheng2022-sudo/powerbi-agent-kit/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ryangucheng2022-sudo/powerbi-agent-kit)](https://github.com/ryangucheng2022-sudo/powerbi-agent-kit/releases)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**跨平台 Power BI 工程工具链与 AI Agent 技能包**：无需安装 Power BI Desktop，即可在 macOS/Linux 上拆解审计 `.pbix`、对 PBIP（`TMDL` + `PBIR`）执行确定性静态质量门禁，并通过 SSH 远程驱动 Windows Power BI Desktop 完成实时 DAX 对账与逐页截图验收。
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-## 解决什么痛点
+**全生命周期 Power BI CLI 工具集与 AI Agent 技能** —— 同时支持 **Windows 原生运行** 与 **macOS / Linux 跨平台使用**（可选 Windows SSH 桥接）。
+无需打开 Desktop 即可逆向拆解 `.pbix` 工作簿；按 IBCS 与星型模型规范开发并索引 **PBIP（`TMDL` + `PBIR`）** 工程；内置 14+ 确定性 CI 质量门禁规则；并可自动化执行实时 DAX 对账与多页截图验收。
 
-AI 编程智能体大多运行在 macOS/Linux，而 Power BI Desktop 仅支持 Windows。在企业落地时通常会撞上三堵墙：
+---
 
-1. **`.pbix` 是黑盒压缩包**：Agent 无法直接读取页面视觉绑定、Power Query M 数据源或 DAX 度量值。
-2. **手改 PBIP 极易静默出错**：直接编辑 `TMDL` 或 `PBIR` JSON 容易出现视觉绑定悬空、度量值缺 `formatString`、裸 `/` 除法未防零，或 M 分区遗留本地路径/凭据。
-3. **Windows SSH Session 0 隔离**：通过 SSH 远程启动 Power BI Desktop 默认落在无界面的 Session 0（截屏全黑），且连接本地 Analysis Services 引擎（`msmdsrv.exe`）需要动态探测端口。
+## 核心能力全景（5 大支柱）
 
-`powerbi-agent-kit` 将这三环打通为一套轻量级工具链。
+| 能力模块 | 入口命令 / 文档 | 系统支持 | 解决什么问题 |
+| :--- | :--- | :--- | :--- |
+| **1. `.pbix` 逆向拆解与血缘审计** | `pbi-kit inspect` | Windows / macOS / Linux | 无需 Power BI Desktop 即可解包 `.pbix`：提取页面、视觉对象、字段绑定与筛选器，并支持通过 `pbixray` 提取 DataModel 表结构、DAX 度量值、表关系与 Power Query M 数据源分类（`warehouse` / `excel` / `sharepoint` / `other`）。 |
+| **2. PBIP 开发工作流与精确索引** | `pbi-kit map` + [`SKILL.md`](SKILL.md) + [`templates/report-spec-template.md`](templates/report-spec-template.md) | Windows / macOS / Linux | 提供 4 种工程模式（`CREATE` / `ENHANCE` / `MIGRATE` / `REPAIR`）与精确到行号的 TMDL 表/度量值、PBIR 页面/视觉对象 JSON 索引，让开发者和 AI Agent 无需通读整个工程即可精准修改。 |
+| **3. 可落地的视觉设计与建模规范** | [`docs/report-design-and-ibcs.md`](docs/report-design-and-ibcs.md)、[`docs/modeling-and-dax-standards.md`](docs/modeling-and-dax-standards.md)、[`examples/saas-clean-theme.json`](examples/saas-clean-theme.json) | 全平台 | 沉淀 IBCS 语义规范与 3-30-300 信息层级、星型模型与 DAX 最佳实践、TMDL/PBIR 语法速查、DAX vs SQL 对账常见陷阱，并附带开箱即用的中立 SaaS 干净主题 JSON。 |
+| **4. 确定性质量门禁（CI 就绪）** | `pbi-kit gate` | Windows / macOS / Linux | 内置 14+ 条 `PBI-*` 规则，覆盖建模规范（`M00–M05`）、SQL 写入/DDL 与明文凭据安全（`D01`、`S01`）、PBIR 引用完整性与视觉密度（`R01–R06`），并支持通过 `--rules-file` 插入自定义规则（`PBI-C01`+）。 |
+| **5. Desktop 实时对账与截图验收（G2–G4）** | `pbi-kit dax`、`pbi-kit capture` | **Windows 原生** 或 macOS/Linux → Windows SSH | 直接向 Power BI Desktop 本地 SSAS 分析服务端口（`msmdsrv.exe`）执行 DAX 查询并与 SQL 真值核对，同时自动启动 PBIP 并逐页截图存档。 |
+
+---
+
+## 双模式架构与 G1–G4 四层验收流水线
+
+```text
+  模式 A：Windows 原生运行（无需 SSH）
+  ┌────────────────────────────────────────────────────────────────────────────┐
+  │ pbi-kit inspect / map / gate   ──►   pbi-kit dax / capture (PowerShell)    │
+  │ (本地 PBIP / .pbix)                  ──► 本地 Power BI Desktop 与 msmdsrv  │
+  └────────────────────────────────────────────────────────────────────────────┘
+
+  模式 B：macOS / Linux + Windows 主机（SSH 桥接）
+  ┌──────────────────────────────────┐       SSH        ┌──────────────────────┐
+  │ 本地 CLI + AI Agent (macOS/Linux) │ ───────────────► │ Windows 主机         │
+  │ - pbi-kit inspect / map / gate   │ --ssh-host /     │ - Power BI Desktop   │
+  │ - 编辑 TMDL / PBIR / 主题 JSON    │ WIN_PBI_HOST     │ - msmdsrv.exe (SSAS) │
+  └──────────────────────────────────┘                  └──────────────────────┘
+
+  四层质量验收流水线（定义于 SKILL.md）
+  [G1 静态门禁] ──► [G2 实时 DAX 真值核对] ──► [G3 视觉布局截图验收] ──► [G4 交付状态定级]
+   pbi-kit gate      pbi-kit dax 对比 SQL      pbi-kit capture (PNG)      FULL_PASS /
+                                                                         CONDITIONAL_PASS /
+                                                                         STATIC_ONLY / FAILED
+```
+
+---
 
 ## 安装
 
-```bash
-# 核心 CLI（纯 Python 标准库：PBIP 门禁 + .pbix 布局拆解）
-pip install git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git
+### 核心 CLI（零第三方运行时依赖）
 
-# 完整 .pbix DataModel 提取（Power Query M、DAX、模型关系，依赖 pbixray）
-pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"
+开箱即用，支持 `gate`、`map`、`inspect --layout-only`、`dax`、`capture`：
+
+```bash
+pip install .
 ```
 
-## 快速开始
+### 完整 `.pbix` DataModel / DAX / M 提取
 
-### 1. PBIP 确定性静态门禁（`pbi-kit gate`）
+安装可选依赖 `pbixray`，解锁 `pbi-kit inspect` 的完整语义模型逆向提取能力：
 
 ```bash
-pbi-kit gate examples/sample-sales-pbip
+pip install ".[pbix]"
+```
 
-# 可选：加载企业自定义数仓规范、校验自定义主题、将 warning 视为失败
-pbi-kit gate examples/sample-sales-pbip \
+**环境要求**：
+- Python `>= 3.10`（支持 Windows、macOS、Linux）
+- 仅 `pbi-kit dax` 与 `pbi-kit capture` 需要 Windows 端安装 Power BI Desktop（Windows 本地直接运行，或从 macOS/Linux 通过 SSH 连接）。
+
+---
+
+## 端到端快速上手
+
+### 1. 逆向拆解 `.pbix`（`pbi-kit inspect`）
+
+在 Windows、macOS 或 Linux 上无需打开 Power BI Desktop 即可拆解 `.pbix`：
+
+```bash
+# 零依赖提取页面布局、筛选器与视觉字段绑定
+pbi-kit inspect --pbix path/to/workbook.pbix --out-dir ./inspect_out --layout-only
+
+# 完整提取（页面布局 + DataModel 表、DAX 度量值、表关系、Power Query M 数据源血缘）
+pbi-kit inspect --pbix path/to/workbook.pbix --out-dir ./inspect_out
+# 可选：用正则高亮 M 脚本中的数仓表名
+pbi-kit inspect --pbix path/to/workbook.pbix --out-dir ./inspect_out --table-pattern '\b(?:FACT|DIM|DM|DW)_[A-Z0-9_]+\b'
+```
+
+输出到 `--out-dir` 目录的文件：
+- `report_structure.md` 与 `report_structure.json`：页面结构、视觉对象类型、字段绑定与筛选器。
+- `pbix_data_model.md` 与 `pbix_data_model.json`（安装 `pbixray` 且未传 `--layout-only` 时生成）：表清单、表关系、DAX 度量值，以及 Power Query M 数据源分类（`warehouse`、`excel`、`sharepoint`、`other`）。
+
+### 2. 修改前先索引 PBIP 工程（`pbi-kit map`）
+
+在修改 TMDL 或 PBIR 前，生成精确到行号的结构索引：
+
+```bash
+# 紧凑工程概览（省略完整度量值列表）
+pbi-kit map examples/sample-sales-pbip --summary
+
+# 按关键词过滤表、度量值或页面
+pbi-kit map examples/sample-sales-pbip --filter "Revenue"
+```
+
+示例输出（`pbi-kit map examples/sample-sales-pbip --summary`）：
+
+```json
+{
+  "project_dir": "examples/sample-sales-pbip",
+  "table_count": 2,
+  "relationship_count": 1,
+  "measure_count": 3,
+  "page_count": 1,
+  "tables": [
+    { "table": "DimDate", "file": "Sales.SemanticModel/definition/tables/DimDate.tmdl", "line": 1 },
+    { "table": "FactSales", "file": "Sales.SemanticModel/definition/tables/FactSales.tmdl", "line": 1 }
+  ],
+  "pages": [
+    {
+      "page_id": "overview",
+      "display_name": "Sales Overview",
+      "visual_count": 1,
+      "path": "Sales.Report/definition/pages/overview/page.json"
+    }
+  ],
+  "summary_only": true
+}
+```
+
+### 3. 运行确定性质量门禁（`pbi-kit gate`）
+
+在本地或 CI 中检查 TMDL 语义模型、Power Query M 安全性与 PBIR 报表结构：
+
+```bash
+# 严格 CI 模式（发现错误或告警即返回退出码 2）
+pbi-kit gate examples/sample-sales-pbip --fail-on-warning
+
+# 启用团队自定义规则、自定义主题检查与页面视觉/切片器数量上限
+pbi-kit gate path/to/MyProject \
   --rules-file examples/custom-rules.example.json \
   --require-custom-theme \
+  --max-visuals-per-page 15 \
+  --max-slicers-per-page 3 \
   --fail-on-warning
 ```
 
-输出结构化 JSON 裁决（通过退出码 `0`，失败退出码 `2`）。
+示例输出（`PASS` 返回退出码 `0`，`FAIL` 返回退出码 `2`）：
 
-### 2. 无桌面拆解 `.pbix`（`pbi-kit inspect`）
-
-```bash
-# 纯标准库模式：提取页面、视觉对象、字段绑定与筛选器
-pbi-kit inspect --pbix report.pbix --out-dir ./audit_out --layout-only
-
-# 完整模型模式（需安装 [pbix] 可选依赖）
-pbi-kit inspect --pbix report.pbix --out-dir ./audit_out
+```json
+{
+  "status": "PASS",
+  "project_root": "examples/sample-sales-pbip",
+  "tables_checked": 2,
+  "visuals_checked": 1,
+  "error_count": 0,
+  "warning_count": 0,
+  "findings": []
+}
 ```
 
-### 3. 精准定位 PBIP 行号与页面（`pbi-kit map`）
+### 4. 自动化 DAX 对账与截图验收（`pbi-kit dax` & `pbi-kit capture`）
 
-```bash
-# 增量修改前先查表、度量值精确行号与页面视觉数量，避免盲读全库
-pbi-kit map examples/sample-sales-pbip --filter Revenue
+**Windows 原生运行（无需配置 SSH）：**
+
+```powershell
+# 直接向当前打开的 Power BI Desktop 实例执行 DAX 查询
+pbi-kit dax 'EVALUATE ROW("Rev", [Total Revenue])' --expected-table FactSales
+
+# 启动 PBIP 并自动截取报告页面截图
+pbi-kit capture .\examples\sample-sales-pbip --pages 1 --out .\verify.png
 ```
 
-输出 `report_structure.md`、`data_source_audit.json`（自动识别 `SQL_SERVER` / `MANUAL_SHAREPOINT_OR_FILE` / `HYBRID_SQL_AND_MANUAL` / `INLINE_OR_CALCULATED`）与 `model_summary.md`。
-
-### 4. Power BI Desktop 实时对账与截图验收（`pbi-kit capture` & `pbi-kit dax`）
-
-**Windows 用户原生开箱即用**（无需配置 SSH 或 Git Bash），**macOS/Linux 用户可通过 `--ssh-host` / `WIN_PBI_HOST` 远程驱动 Windows**：
+**macOS / Linux 运行（通过 SSH 连接 Windows 主机）：**
 
 ```bash
-# Windows 本机原生运行（零 SSH / 零 Bash 依赖）
-pbi-kit capture .\examples\sample-sales-pbip --pages 1 --out .\screenshots\overview.png
-pbi-kit dax "EVALUATE ROW(\"Revenue\", [Total Revenue])" --expected-table FactSales
+# 方式 A：显式传入 --ssh-host
+pbi-kit dax 'EVALUATE ROW("Rev", [Total Revenue])' --expected-table FactSales --ssh-host win-pbi
+pbi-kit capture /path/to/MyProject --pages 3 --out ./screenshots --ssh-host win-pbi
 
-# macOS / Linux 通过 SSH 远程驱动 Windows
-export WIN_PBI_HOST=your-windows-ssh-host
-pbi-kit capture ./examples/sample-sales-pbip --pages 1 --out ./screenshots/overview.png
-pbi-kit dax 'EVALUATE ROW("Revenue", [Total Revenue])' --expected-table FactSales
+# 方式 B：在 Shell 中预设 WIN_PBI_HOST
+export WIN_PBI_HOST=win-pbi
+pbi-kit dax 'EVALUATE ROW("Rev", [Total Revenue])'
+pbi-kit capture /path/to/MyProject --pages 2 --out ./screenshots
 ```
 
-## 内置质量门禁规则
+> **提示**：
+> - 当 Windows 同时打开多个 Power BI Desktop 窗口时，可通过 `--expected-table` 精确匹配目标模型。
+> - `--pages 1` 时 `--out` 为单个 PNG 文件路径；`--pages N`（`N > 1`）时会在 `--out` 目录下生成 `page_01.png` ... `page_0N.png`。
 
-| 规则 | 级别 | 范围 | 检查内容 |
-|---|---|---|---|
-| `PBI-M00` | error | TMDL | 检查 `definition/tables` 目录是否存在 |
-| `PBI-M01` | error / warning | TMDL | 度量值必须包含 `formatString:`（error）与 `///` 说明注释（warning） |
-| `PBI-M02` | warning | TMDL | 检查 `relationships.tmdl` 中的双向筛选（`bothDirections`） |
-| `PBI-M03` | warning | TMDL | 检测未使用 `DIVIDE()` 的裸 `/` 除法 |
-| `PBI-M04` | warning | TMDL | 数值型 Key/ID/Code/Year 列未设置 `summarizeBy: none` |
-| `PBI-M05` | warning | TMDL | 检测 `FILTER(ALL(...))` 全表扫描反模式 |
-| `PBI-D01` | error | M 分区 | 拦截 SQL 写操作与 DDL（`INSERT`/`UPDATE`/`DELETE`/`DROP`/`ALTER`/`TRUNCATE`） |
-| `PBI-S01` | error / warning | M 分区 | 检测明文凭据（`Password=`/`Pwd=`/`Bearer`）与硬编码本机路径 |
-| `PBI-R01` | error | PBIR | 校验所有视觉对象字段绑定（`Column`/`Measure`）在 TMDL 中真实存在 |
-| `PBI-R02` | error | PBIR | 校验 `pages.json` 的 `pageOrder` 均存在对应 `page.json` |
-| `PBI-R03` | warning | PBIR | 校验 `report.json` 是否注册 `customTheme`（通过 `--require-custom-theme` 开启） |
-| `PBI-R04` | warning | PBIR | 单页视觉对象数量超过 `--max-visuals-per-page`（默认 `15`） |
-| `PBI-R05` | warning | PBIR | 单页画布切片器超过 `--max-slicers-per-page`（默认 `3`） |
-| `PBI-R06` | warning | PBIR | 页面名残留 `demo`/`backup`/`temp` 或含不可见对齐字符（`\u200e`） |
-| `PBI-C01`+ | 可配置 | M 分区 | 通过 `--rules-file` 注入废弃表与正则规范检查 |
+---
 
-## 设计与建模规范
+## 内置质量门禁规则一览（`pbi-kit gate`）
 
-- [docs/report-design-and-ibcs.md](docs/report-design-and-ibcs.md) — 3-30-300 布局、IBCS 偏差表达、SaaS 视觉层次与反模式红线
-- [docs/modeling-and-dax-standards.md](docs/modeling-and-dax-standards.md) — 星型模型、元数据治理与 DAX 性能铁律
-- [examples/saas-clean-theme.json](examples/saas-clean-theme.json) — 通用中性 SaaS 主题模板（`#F8FAFC` 冷灰画布 + 圆角白卡）
+| 规则编号 | 类别 | 级别 | 检查内容 |
+| :--- | :--- | :--- | :--- |
+| `PBI-M00` | 建模 | `error` | 校验语义模型 `definition/tables` 目录是否存在且包含 `.tmdl` 文件。 |
+| `PBI-M01` | 建模 | `error` / `warning` | 每个 TMDL `measure` 必须声明 `formatString`（`error`），多行度量值不得为空（`warning`）。 |
+| `PBI-M02` | 建模 | `warning` | 检测双向筛选关系（`crossFilteringBehavior: bothDirections`）。 |
+| `PBI-M03` | 建模 | `warning` | 检测 DAX 度量值中直接使用 `/` 而未使用 `DIVIDE()`。 |
+| `PBI-M04` | 建模 | `warning` | 数值型 `Key` / `ID` / `Year` 列缺少 `summarizeBy: none`。 |
+| `PBI-M05` | 建模 | `warning` | 检测 DAX 中 `FILTER(ALL(...))` 全表扫描反模式。 |
+| `PBI-D01` | 安全 | `error` | 拦截 M 分区中的写入或 DDL SQL 语句（`INSERT`、`UPDATE`、`DELETE`、`DROP`、`ALTER`、`CREATE`、`MERGE`、`TRUNCATE`、`EXEC`）。 |
+| `PBI-S01` | 安全 | `error` / `warning` | 拦截 M 分区中的硬编码密码/密钥（`error`）或内联凭据/连接属性（`warning`）。 |
+| `PBI-R01` | 报表 | `error` | 校验 PBIR 视觉对象引用的 `Column` / `Measure` 是否存在于对应模型表中。 |
+| `PBI-R02` | 报表 | `error` | 校验 `pages.json` 中 `pageOrder` 的每个页面均有对应的 `page.json`。 |
+| `PBI-R03` | 设计 | `warning`（可选） | 开启 `--require-custom-theme` 时检查 `report.json` 是否注册 `themeCollection.customTheme`。 |
+| `PBI-R04` | 设计 | `warning` | 检查单页视觉对象数量是否超过上限（`--max-visuals-per-page`，默认 `15`）。 |
+| `PBI-R05` | 设计 | `warning` | 检查单页画布切片器数量是否超过上限（`--max-slicers-per-page`，默认 `3`）。 |
+| `PBI-R06` | 设计 | `warning` | 检查页面名称是否残留 `demo`/`temp`/`backup` 或不可见 Unicode 字符。 |
+| `PBI-C01`+ | 自定义 | 可配置 | 通过 `--rules-file` 注入团队自定义规则：已弃用表名拦截（`PBI-C01`）与自定义正则检查（`PBI-C99` 或自定义 `id`）。 |
 
-## 测试
+---
+
+## 设计规范、知识库与 AI Agent 技能生态
+
+`powerbi-agent-kit` 将确定性 CLI 工具与可直接落地的工程规范、AI Agent 编排剧本配套提供：
+
+| 资产路径 | 用途说明 |
+| :--- | :--- |
+| [`SKILL.md`](SKILL.md) | AI Agent 完整编排剧本：包含 4 种开发模式（`CREATE` / `ENHANCE` / `MIGRATE` / `REPAIR`）、G1–G4 验收门禁与 4 级交付状态定级（`FULL_PASS`、`CONDITIONAL_PASS`、`STATIC_ONLY`、`FAILED`）。 |
+| [`templates/report-spec-template.md`](templates/report-spec-template.md) | Spec-First 需求契约模板：在编写 TMDL/PBIR 前先对齐业务问题、数据粒度、KPI 口径、SQL 真值锚点与页面布局预算。 |
+| [`docs/report-design-and-ibcs.md`](docs/report-design-and-ibcs.md) | IBCS 视觉语义规范、3-30-300 决策阅读层级、画布密度上限、图表选型与克制用色指南。 |
+| [`docs/modeling-and-dax-standards.md`](docs/modeling-and-dax-standards.md) | 星型模型规范、单向筛选、基础/衍生度量值分层、`DIVIDE()` 与 `summarizeBy: none`。 |
+| [`docs/tmdl-pbir-cheatsheet.md`](docs/tmdl-pbir-cheatsheet.md) | TMDL 缩进/引号与 PBIR JSON 页面/视觉对象安全编辑速查表。 |
+| [`docs/dax-to-sql-pitfalls.md`](docs/dax-to-sql-pitfalls.md) | DAX 与 SQL 对账常见陷阱（`BLANK` 与 `0`、时区偏移、隐式筛选、粒度不一致）。 |
+| [`examples/saas-clean-theme.json`](examples/saas-clean-theme.json) | 可直接注册到 `report.json` 的中立、IBCS 友好 SaaS 干净主题。 |
+| [`examples/custom-rules.example.json`](examples/custom-rules.example.json) | `--rules-file` 示例配置（演示弃用表检查与正则规则）。 |
+| [`examples/sample-sales-pbip/`](examples/sample-sales-pbip/) | 最小可运行的 PBIP 示例工程（`DimDate` + `FactSales` + `Sales Overview`），可直接通过 `pbi-kit gate --fail-on-warning`。 |
+
+### 接入 AI 编程 Agent（Claude Code / Codex / Antigravity / Cursor）
+
+将 [`SKILL.md`](SKILL.md)、[`docs/`](docs/) 与 [`templates/`](templates/) 复制或软链到你的 Agent 技能目录，并在环境中安装 `pbi-kit`。Agent 将自动按以下闭环工作：
+1. 修改任何 TMDL/PBIR 文件前先执行 `pbi-kit map` 定位。
+2. 依据 [`templates/report-spec-template.md`](templates/report-spec-template.md) 与 [`docs/report-design-and-ibcs.md`](docs/report-design-and-ibcs.md) 设计与编码。
+3. 每次改动后运行 `pbi-kit gate --fail-on-warning`（G1 门禁）。
+4. 在 Windows 原生或通过 `--ssh-host` 调用 `pbi-kit dax`（G2）与 `pbi-kit capture`（G3）完成实机验收。
+
+---
+
+## 适用人群
+
+- **Windows Power BI 开发者**：用 Git 管理 PBIP 工程，借助 CI 静态门禁、IBCS 规范护栏与自动化 Desktop DAX/截图验收提升交付质量。
+- **macOS / Linux BI 工程师**：在本地完成 `.pbix` 逆向拆解与 PBIP 编码/检查，仅把 Desktop 实时 DAX 与截图步骤委托给 Windows。
+- **AI Agent 深度用户**：为 Claude Code、Codex、Antigravity、Cursor 提供确定性索引（`map`）、硬门禁（`gate`）与真实桌面反馈（`dax` + `capture`）。
+- **BI 与数据分析团队负责人**：在 GitHub Actions 中统一落地星型模型、安全红线（`D01`/`S01`）、视觉密度与团队自定义命名规范。
+
+---
+
+## 运行测试
+
+全部 31 项单元测试（覆盖 `inspect`、`map`、`gate`、`desktop`）均可完全离线运行，无需 Windows 主机或 Power BI Desktop：
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
-## 许可证
+---
 
-MIT — 见 [LICENSE](LICENSE)。
+## 开源协议
+
+[MIT](LICENSE)

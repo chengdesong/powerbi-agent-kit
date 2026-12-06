@@ -1,128 +1,264 @@
 # powerbi-agent-kit
 
-English | [简体中文](README.zh-CN.md)
+[![CI](https://github.com/ryangucheng2022-sudo/powerbi-agent-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/ryangucheng2022-sudo/powerbi-agent-kit/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ryangucheng2022-sudo/powerbi-agent-kit)](https://github.com/ryangucheng2022-sudo/powerbi-agent-kit/releases)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**Cross-platform Power BI engineering toolkit & AI agent skill**: inspect `.pbix` files on macOS/Linux without Power BI Desktop, lint PBIP (`TMDL` + `PBIR`) projects deterministically, and automate live DAX reconciliation and screenshot capture on Windows over SSH.
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-## Why this exists
+**Full-lifecycle Power BI CLI & AI Agent Skill** — running **natively on Windows** and **cross-platform on macOS/Linux** (with an optional Windows SSH bridge).
+Reverse-engineer `.pbix` workbooks without opening Desktop, develop and index **PBIP (`TMDL` + `PBIR`)** projects with IBCS and Star Schema standards, enforce 14+ deterministic CI lint gates, and automate live DAX reconciliation plus multi-page Desktop screenshot verification.
 
-AI coding agents run mostly on macOS/Linux, while Power BI Desktop only runs on Windows. Without deterministic tooling, agents hit three walls:
+---
 
-1. **Opaque `.pbix` binaries** — agents cannot read visual bindings, Power Query M sources, or DAX measures from `.pbix` archives.
-2. **Silent PBIP breakage** — editing `TMDL` or `PBIR` JSON by hand easily leaves dangling visual bindings, missing `formatString`s, raw `/` division, or hardcoded credentials.
-3. **Windows Session 0 trap** — running Power BI Desktop over SSH lands in non-interactive Session 0 (no GUI, black screenshots) unless launched in interactive Session 1, and querying the local Analysis Services engine (`msmdsrv.exe`) requires discovering its dynamic port.
+## What It Does (5 Core Pillars)
 
-`powerbi-agent-kit` solves all three in one lightweight package.
+| Capability | Entrypoint / Docs | OS Support | What It Solves |
+| :--- | :--- | :--- | :--- |
+| **1. `.pbix` Reverse-Engineering & Lineage Audit** | `pbi-kit inspect` | Windows / macOS / Linux | Unpack `.pbix` without Power BI Desktop: extract pages, visuals, field bindings, filters, plus optional `pbixray` DataModel tables, DAX measures, relationships, and Power Query M lineage (`warehouse` / `excel` / `sharepoint` / `other`). |
+| **2. PBIP Development Workflow & Precision Indexing** | `pbi-kit map` + [`SKILL.md`](SKILL.md) + [`templates/report-spec-template.md`](templates/report-spec-template.md) | Windows / macOS / Linux | 4 structured engineering modes (`CREATE` / `ENHANCE` / `MIGRATE` / `REPAIR`) + line-accurate TMDL table/measure & PBIR page/visual JSON index so humans and AI agents edit safely without scanning whole projects. |
+| **3. Executable Design & Modeling Standards** | [`docs/report-design-and-ibcs.md`](docs/report-design-and-ibcs.md), [`docs/modeling-and-dax-standards.md`](docs/modeling-and-dax-standards.md), [`examples/saas-clean-theme.json`](examples/saas-clean-theme.json) | All | Opinionated IBCS & 3-30-300 visual hierarchy, Star Schema & DAX best practices, TMDL/PBIR syntax cheatsheet, DAX-vs-SQL pitfalls, and a ready-to-use neutral SaaS Power BI theme. |
+| **4. Deterministic Quality Gate (CI-Ready)** | `pbi-kit gate` | Windows / macOS / Linux | 14+ built-in `PBI-*` rules covering modeling (`M00–M05`), SQL write/DDL & credential security (`D01`, `S01`), PBIR integrity & visual density (`R01–R06`), plus pluggable org rules via `--rules-file` (`PBI-C01`+). |
+| **5. Live Desktop Verification (G2–G4)** | `pbi-kit dax`, `pbi-kit capture` | **Windows-native** or macOS/Linux → Windows SSH | Execute DAX queries directly against Power BI Desktop's local SSAS Analysis Services port (`msmdsrv.exe`) to reconcile against SQL truth, and capture multi-page UI screenshots automatically. |
 
-## Architecture
+---
+
+## Dual-Mode Architecture & G1–G4 Verification Pipeline
 
 ```text
-  macOS / Linux / CI (pure Python)              Windows Host (via SSH)
- ┌─────────────────────────────────┐          ┌──────────────────────────────┐
- │ pbi-kit inspect --pbix ...      │          │ scripts/win/capture_pbip.ps1 │
- │   └─► report_structure.md       │   SSH    │   └─► Session 1 TaskSched    │
- │   └─► data_source_audit.json    │ ───────► │       + Page Screenshots     │
- │                                 │          │                              │
- │ pbi-kit gate <pbip_dir>         │   SSH    │ scripts/win/eval_dax.ps1     │
- │   └─► TMDL + PBIR + Custom JSON │ ───────► │   └─► msmdsrv.exe AdomdClient│
- └─────────────────────────────────┘          └──────────────────────────────┘
+  Mode A: Windows Native (Zero SSH)
+  ┌────────────────────────────────────────────────────────────────────────────┐
+  │ pbi-kit inspect / map / gate   ──►   pbi-kit dax / capture (PowerShell)    │
+  │ (Local PBIP / .pbix)                 ──► Local Power BI Desktop & msmdsrv  │
+  └────────────────────────────────────────────────────────────────────────────┘
+
+  Mode B: macOS / Linux + Windows Host (SSH Bridge)
+  ┌──────────────────────────────────┐       SSH        ┌──────────────────────┐
+  │ Local CLI + AI Agent (macOS/Lin) │ ───────────────► │ Windows Host         │
+  │ - pbi-kit inspect / map / gate   │ --ssh-host /     │ - Power BI Desktop   │
+  │ - Edit TMDL / PBIR / Theme JSON  │ WIN_PBI_HOST     │ - msmdsrv.exe (SSAS) │
+  └──────────────────────────────────┘                  └──────────────────────┘
+
+  Four-Layer Quality & Delivery Pipeline (defined in SKILL.md)
+  [G1 Static Gate] ──► [G2 Live DAX Truth Check] ──► [G3 Visual Screenshot Check] ──► [G4 Verdict]
+   pbi-kit gate         pbi-kit dax vs SQL            pbi-kit capture (PNG)          FULL_PASS /
+                                                                                     CONDITIONAL_PASS /
+                                                                                     STATIC_ONLY / FAILED
 ```
 
-## Install
+---
+
+## Installation
+
+### Core CLI (zero third-party runtime dependencies)
+
+Works out of the box for `gate`, `map`, `inspect --layout-only`, `dax`, and `capture`:
 
 ```bash
-# Core CLI (pure stdlib: PBIP gate + .pbix layout inspection)
-pip install git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git
-
-# With full .pbix DataModel extraction (Power Query M, DAX, relationships via pbixray)
-pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"
+pip install .
 ```
 
-## Quick start
+### Full `.pbix` DataModel / DAX / M Extraction
 
-### 1. Lint a PBIP project (`pbi-kit gate`)
+Adds `pbixray` for full DataModel unpacking inside `pbi-kit inspect`:
 
 ```bash
-pbi-kit gate examples/sample-sales-pbip
-# Optional: pluggable warehouse rules, custom theme check, strict warnings
-pbi-kit gate examples/sample-sales-pbip \
+pip install ".[pbix]"
+```
+
+**Requirements**:
+- Python `>= 3.10` (Windows, macOS, or Linux)
+- Power BI Desktop on Windows (local on Windows, or reachable over SSH from macOS/Linux) is **only** required for `pbi-kit dax` and `pbi-kit capture`.
+
+---
+
+## End-to-End Quick Start
+
+### 1. Reverse-Engineer a `.pbix` (`pbi-kit inspect`)
+
+Unpack any `.pbix` file on Windows, macOS, or Linux without installing Power BI Desktop:
+
+```bash
+# Zero-dependency layout, filter, and visual binding extraction
+pbi-kit inspect --pbix path/to/workbook.pbix --out-dir ./inspect_out --layout-only
+
+# Full extraction (Layout + DataModel tables, DAX measures, relationships, M lineage)
+pbi-kit inspect --pbix path/to/workbook.pbix --out-dir ./inspect_out
+# Optional: highlight internal warehouse table names in M expressions
+pbi-kit inspect --pbix path/to/workbook.pbix --out-dir ./inspect_out --table-pattern '\b(?:FACT|DIM|DM|DW)_[A-Z0-9_]+\b'
+```
+
+Generates in `--out-dir`:
+- `report_structure.md` & `report_structure.json`: pages, visual types, field bindings, and page/visual filters.
+- `pbix_data_model.md` & `pbix_data_model.json` (when `pbixray` is installed and `--layout-only` is not set): tables, relationships, DAX measures, and Power Query M source classification (`warehouse`, `excel`, `sharepoint`, `other`).
+
+### 2. Map a PBIP Project Before Editing (`pbi-kit map`)
+
+Build a fast, line-accurate index of TMDL tables/measures and PBIR pages/visuals before making edits:
+
+```bash
+# Compact project overview (omits full measure list)
+pbi-kit map examples/sample-sales-pbip --summary
+
+# Search tables, measures, or pages by keyword
+pbi-kit map examples/sample-sales-pbip --filter "Revenue"
+```
+
+Example output (`pbi-kit map examples/sample-sales-pbip --summary`):
+
+```json
+{
+  "project_dir": "examples/sample-sales-pbip",
+  "table_count": 2,
+  "relationship_count": 1,
+  "measure_count": 3,
+  "page_count": 1,
+  "tables": [
+    { "table": "DimDate", "file": "Sales.SemanticModel/definition/tables/DimDate.tmdl", "line": 1 },
+    { "table": "FactSales", "file": "Sales.SemanticModel/definition/tables/FactSales.tmdl", "line": 1 }
+  ],
+  "pages": [
+    {
+      "page_id": "overview",
+      "display_name": "Sales Overview",
+      "visual_count": 1,
+      "path": "Sales.Report/definition/pages/overview/page.json"
+    }
+  ],
+  "summary_only": true
+}
+```
+
+### 3. Run Deterministic Quality Gates (`pbi-kit gate`)
+
+Lint TMDL semantic models, Power Query M security, and PBIR report structure locally or in CI:
+
+```bash
+# Strict CI check (fails with exit code 2 on errors or warnings)
+pbi-kit gate examples/sample-sales-pbip --fail-on-warning
+
+# Enforce custom org rules, custom theme, and visual/slicer density caps
+pbi-kit gate path/to/MyProject \
   --rules-file examples/custom-rules.example.json \
   --require-custom-theme \
+  --max-visuals-per-page 15 \
+  --max-slicers-per-page 3 \
   --fail-on-warning
 ```
 
-Outputs a machine-readable JSON report (`status: "PASS" | "FAIL"`, exit code `0` on pass, `2` on fail).
+Example output (`PASS` exits `0`, `FAIL` exits `2`):
 
-### 2. Inspect a `.pbix` file without Windows (`pbi-kit inspect`)
-
-```bash
-# Pure stdlib layout/visual/filter extraction
-pbi-kit inspect --pbix report.pbix --out-dir ./audit_out --layout-only
-
-# Full DataModel extraction (requires [pbix] extra)
-pbi-kit inspect --pbix report.pbix --out-dir ./audit_out
+```json
+{
+  "status": "PASS",
+  "project_root": "examples/sample-sales-pbip",
+  "tables_checked": 2,
+  "visuals_checked": 1,
+  "error_count": 0,
+  "warning_count": 0,
+  "findings": []
+}
 ```
 
-### 3. Index a PBIP project before editing (`pbi-kit map`)
+### 4. Automated DAX Reconciliation & Screenshots (`pbi-kit dax` & `pbi-kit capture`)
 
-```bash
-# Locate exact TMDL table/measure line numbers and PBIR page visual counts
-pbi-kit map examples/sample-sales-pbip --filter Revenue
+**On Windows (native — no SSH required):**
+
+```powershell
+# Execute a DAX query against the open Power BI Desktop instance
+pbi-kit dax 'EVALUATE ROW("Rev", [Total Revenue])' --expected-table FactSales
+
+# Launch PBIP in Power BI Desktop and capture screenshots
+pbi-kit capture .\examples\sample-sales-pbip --pages 1 --out .\verify.png
 ```
 
-Generates `report_structure.md`, `data_source_audit.json` (classifying `SQL_SERVER`, `MANUAL_SHAREPOINT_OR_FILE`, `HYBRID_SQL_AND_MANUAL`, `INLINE_OR_CALCULATED`), and `model_summary.md`.
-
-### 4. Verify in Power BI Desktop (`pbi-kit capture` & `pbi-kit dax`)
-
-Works **natively on Windows** (zero SSH or Bash required) and **remotely from macOS/Linux over SSH**:
+**On macOS / Linux (via SSH to a Windows host):**
 
 ```bash
-# Windows (native — runs locally in PowerShell)
-pbi-kit capture .\examples\sample-sales-pbip --pages 1 --out .\screenshots\overview.png
-pbi-kit dax "EVALUATE ROW(\"Revenue\", [Total Revenue])" --expected-table FactSales
+# Option A: pass --ssh-host explicitly
+pbi-kit dax 'EVALUATE ROW("Rev", [Total Revenue])' --expected-table FactSales --ssh-host win-pbi
+pbi-kit capture /path/to/MyProject --pages 3 --out ./screenshots --ssh-host win-pbi
 
-# macOS / Linux -> Windows over SSH (pass --ssh-host or set WIN_PBI_HOST)
-export WIN_PBI_HOST=your-windows-ssh-host
-pbi-kit capture ./examples/sample-sales-pbip --pages 1 --out ./screenshots/overview.png
-pbi-kit dax 'EVALUATE ROW("Revenue", [Total Revenue])' --expected-table FactSales
+# Option B: set WIN_PBI_HOST once in your shell
+export WIN_PBI_HOST=win-pbi
+pbi-kit dax 'EVALUATE ROW("Rev", [Total Revenue])'
+pbi-kit capture /path/to/MyProject --pages 2 --out ./screenshots
 ```
 
-## Built-in PBIP Quality Gate Rules
+> **Tips**:
+> - `--expected-table` disambiguates when multiple Power BI Desktop windows are open simultaneously.
+> - `--pages 1` writes a single PNG to `--out`; `--pages N` (`N > 1`) writes `page_01.png` ... `page_0N.png` into the `--out` directory.
 
-| Rule | Severity | Target | Check |
-|---|---|---|---|
-| `PBI-M00` | error | TMDL | `definition/tables` directory exists |
-| `PBI-M01` | error / warning | TMDL | Every measure has `formatString:` (error) and `///` doc comment (warning) |
-| `PBI-M02` | warning | TMDL | Bidirectional relationship (`bothDirections`) in `relationships.tmdl` |
-| `PBI-M03` | warning | TMDL | Raw `/` division in DAX measure without `DIVIDE()` |
-| `PBI-M04` | warning | TMDL | Numeric Key/ID/Code/Year column missing `summarizeBy: none` |
-| `PBI-M05` | warning | TMDL | `FILTER(ALL(...))` full-table scan anti-pattern in DAX |
-| `PBI-D01` | error | M partition | Prohibited SQL write/DDL keywords (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `TRUNCATE`) |
-| `PBI-S01` | error / warning | M partition | Plaintext credentials (`Password=`, `Pwd=`, `Bearer ...`) or hardcoded local user paths |
-| `PBI-R01` | error | PBIR | Visual field binding (`Column`/`Measure`) exists in TMDL |
-| `PBI-R02` | error | PBIR | Every `pageOrder` entry in `pages.json` has `<pageId>/page.json` |
-| `PBI-R03` | warning | PBIR | `report.json` registers `customTheme` (enabled via `--require-custom-theme`) |
-| `PBI-R04` | warning | PBIR | Page visual count exceeds `--max-visuals-per-page` (default `15`) |
-| `PBI-R05` | warning | PBIR | Page canvas slicer count exceeds `--max-slicers-per-page` (default `3`) |
-| `PBI-R06` | warning | PBIR | Demo/backup/temp page name residue or invisible alignment characters (`\u200e`) |
-| `PBI-C01`+ | configurable | M partition | Pluggable deprecated-table and regex rules via `--rules-file` |
+---
 
-## AI Agent Integration
+## Built-In Quality Gate Rules (`pbi-kit gate`)
 
-Drop [SKILL.md](SKILL.md) into your agent's skill directory (Antigravity, Claude Code, Codex). It encodes the 4 development modes (`CREATE`/`ENHANCE`/`MIGRATE`/`REPAIR`), 4-layer G1–G4 acceptance gates, and references:
-- [templates/report-spec-template.md](templates/report-spec-template.md) — Pre-coding specification & acceptance contract
-- [docs/tmdl-pbir-cheatsheet.md](docs/tmdl-pbir-cheatsheet.md)
-- [docs/dax-to-sql-pitfalls.md](docs/dax-to-sql-pitfalls.md)
-- [docs/report-design-and-ibcs.md](docs/report-design-and-ibcs.md) — 3-30-300 layout, IBCS variance, SaaS canvas, and anti-pattern rules
-- [docs/modeling-and-dax-standards.md](docs/modeling-and-dax-standards.md) — Star Schema, metadata hygiene, and DAX performance rules
-- [examples/saas-clean-theme.json](examples/saas-clean-theme.json) — Neutral SaaS theme template (`#F8FAFC` canvas + rounded white cards)
+| Rule ID | Category | Severity | What It Checks |
+| :--- | :--- | :--- | :--- |
+| `PBI-M00` | Modeling | `error` | Semantic model `definition/tables` directory exists and contains `.tmdl` files. |
+| `PBI-M01` | Modeling | `error` / `warning` | Every TMDL `measure` declares `formatString` (`error`), and multi-line measures should not be empty (`warning`). |
+| `PBI-M02` | Modeling | `warning` | Detects `crossFilteringBehavior: bothDirections` (bidirectional filter propagation risk). |
+| `PBI-M03` | Modeling | `warning` | Detects raw `/` division in DAX measures instead of `DIVIDE()`. |
+| `PBI-M04` | Modeling | `warning` | Flags numeric `Key` / `ID` / `Year` columns missing `summarizeBy: none`. |
+| `PBI-M05` | Modeling | `warning` | Detects `FILTER(ALL(...))` full-table scan anti-pattern inside DAX expressions. |
+| `PBI-D01` | Security | `error` | Blocks write/DDL SQL statements (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `CREATE`, `MERGE`, `TRUNCATE`, `EXEC`) in M partitions. |
+| `PBI-S01` | Security | `error` / `warning` | Flags hardcoded passwords/secrets (`error`) or inline credential/connection properties (`warning`) in M partitions. |
+| `PBI-R01` | Report | `error` | Verifies every PBIR visual field binding (`Column` / `Measure`) resolves to an existing table (and declared measure when applicable). |
+| `PBI-R02` | Report | `error` | Verifies every `pageOrder` entry in `pages.json` has a corresponding `page.json`. |
+| `PBI-R03` | Design | `warning` (opt-in) | Checks `report.json` for `themeCollection.customTheme` when `--require-custom-theme` is enabled. |
+| `PBI-R04` | Design | `warning` | Enforces max visual count per page (`--max-visuals-per-page`, default `15`). |
+| `PBI-R05` | Design | `warning` | Enforces max canvas slicer count per page (`--max-slicers-per-page`, default `3`). |
+| `PBI-R06` | Design | `warning` | Flags demo/temp/backup page names or invisible Unicode characters in `pages.json` / `page.json`. |
+| `PBI-C01`+ | Custom | configurable | Pluggable rules via `--rules-file`: deprecated table names (`PBI-C01`) and custom regex patterns (`PBI-C99` or custom `id`). |
 
-## Tests
+---
+
+## Design Standards, Knowledge Base & AI Agent Skill Ecosystem
+
+`powerbi-agent-kit` pairs deterministic CLI tooling with an opinionated, ready-to-use engineering knowledge base and Agent Skill:
+
+| Asset | Purpose |
+| :--- | :--- |
+| [`SKILL.md`](SKILL.md) | Complete AI Agent orchestration playbook: 4 workflow modes (`CREATE` / `ENHANCE` / `MIGRATE` / `REPAIR`), G1–G4 verification gates, and 4-level delivery grading (`FULL_PASS`, `CONDITIONAL_PASS`, `STATIC_ONLY`, `FAILED`). |
+| [`templates/report-spec-template.md`](templates/report-spec-template.md) | Spec-first contract capturing business questions, grain, KPI formulas, SQL truth anchors, and page layout budgets before writing TMDL/PBIR. |
+| [`docs/report-design-and-ibcs.md`](docs/report-design-and-ibcs.md) | IBCS visual semantics, 3-30-300 executive hierarchy, canvas density caps, chart selection, and color discipline. |
+| [`docs/modeling-and-dax-standards.md`](docs/modeling-and-dax-standards.md) | Star Schema rules, single-direction relationships, base/derivative measure layering, `DIVIDE()`, and `summarizeBy: none`. |
+| [`docs/tmdl-pbir-cheatsheet.md`](docs/tmdl-pbir-cheatsheet.md) | Safe TMDL indentation/quoting and PBIR JSON visual/page editing patterns. |
+| [`docs/dax-to-sql-pitfalls.md`](docs/dax-to-sql-pitfalls.md) | Common DAX-vs-SQL reconciliation traps (`BLANK` vs `0`, timezone shifts, hidden filters, grain mismatches). |
+| [`examples/saas-clean-theme.json`](examples/saas-clean-theme.json) | Neutral, IBCS-friendly SaaS Power BI theme ready for `report.json`. |
+| [`examples/custom-rules.example.json`](examples/custom-rules.example.json) | Sample `--rules-file` for enforcing organization-specific deprecated tables and regex rules. |
+| [`examples/sample-sales-pbip/`](examples/sample-sales-pbip/) | Minimal, clean PBIP project (`DimDate` + `FactSales` + `Sales Overview`) that passes `pbi-kit gate --fail-on-warning`. |
+
+### Using with AI Coding Agents (Claude Code, Codex, Antigravity, Cursor)
+
+Copy or symlink [`SKILL.md`](SKILL.md), [`docs/`](docs/), and [`templates/`](templates/) into your agent's skill directory and install `pbi-kit` in your environment. The agent will automatically:
+1. Run `pbi-kit map` before touching any TMDL/PBIR files.
+2. Author against [`templates/report-spec-template.md`](templates/report-spec-template.md) and [`docs/report-design-and-ibcs.md`](docs/report-design-and-ibcs.md).
+3. Enforce `pbi-kit gate --fail-on-warning` after every edit (G1).
+4. Execute `pbi-kit dax` (G2) and `pbi-kit capture` (G3) natively on Windows or via `--ssh-host` on macOS/Linux.
+
+---
+
+## Who Is This For?
+
+- **Windows Power BI Developers**: Version-control PBIP projects with CI lint gates, IBCS design guardrails, and automated Desktop DAX/screenshot checks.
+- **macOS & Linux BI Engineers**: Reverse-engineer `.pbix` files locally and author/lint PBIP projects natively, delegating only Desktop DAX & screenshot verification over SSH.
+- **AI Agent Builders & Power Users**: Give Claude Code, Codex, Antigravity, or Cursor deterministic indexing (`map`), strict guardrails (`gate`), and real Desktop feedback (`dax` + `capture`).
+- **BI & Analytics Team Leads**: Enforce Star Schema, security (`D01`/`S01`), visual density, and organization-specific naming rules automatically in GitHub Actions.
+
+---
+
+## Running Tests
+
+The unit test suite runs completely offline (31 tests across `inspect`, `map`, `gate`, and `desktop`) with no Windows host or Power BI Desktop required:
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
+---
+
 ## License
 
-MIT — see [LICENSE](LICENSE).
+[MIT](LICENSE)

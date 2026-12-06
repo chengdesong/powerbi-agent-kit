@@ -51,25 +51,39 @@ Reverse-engineer `.pbix` workbooks without opening Desktop, develop and index **
 
 ## Installation
 
-### Core CLI (zero third-party runtime dependencies)
+### Option 1: One-Line Install (Recommended — no manual download needed)
 
-Works out of the box for `gate`, `map`, `inspect --layout-only`, `dax`, and `capture`:
-
-```bash
-pip install .
-```
-
-### Full `.pbix` DataModel / DAX / M Extraction
-
-Adds `pbixray` for full DataModel unpacking inside `pbi-kit inspect`:
+- **Full Edition (Recommended)** — unlocks full `.pbix` DataModel, DAX measure, and Power Query M extraction (plus all PBIP development, linting, and Desktop verification features):
 
 ```bash
-pip install ".[pbix]"
+pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"
 ```
 
-**Requirements**:
-- Python `>= 3.10` (Windows, macOS, or Linux)
-- Power BI Desktop on Windows (local on Windows, or reachable over SSH from macOS/Linux) is **only** required for `pbi-kit dax` and `pbi-kit capture`.
+- **Lightweight Edition (Zero extra dependencies)** — use this if you only lint/map PBIP projects or only need `.pbix` page layouts (`--layout-only`) without installing `pbixray`:
+
+```bash
+pip install git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git
+```
+
+### Option 2: Download Full Repository (includes design docs, templates, examples & `SKILL.md`)
+
+```bash
+git clone https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git
+cd powerbi-agent-kit
+pip install ".[pbix]"   # Full Edition (use `pip install .` for Lightweight Edition)
+```
+
+> **Easiest way for AI Agent users**: Paste this repo URL into Claude Code, Cursor, Codex, or Antigravity and ask it to install `pbi-kit` and follow [`SKILL.md`](SKILL.md).
+
+**Verify installation**:
+
+```bash
+pbi-kit --version
+```
+
+**Requirements (in plain words)**:
+- **Python 3.10 or newer** (Windows, macOS, or Linux).
+- Inspecting `.pbix` files, indexing PBIP, and running quality gates **do not** require Power BI Desktop. Power BI Desktop on Windows is **only** needed for live DAX reconciliation (`pbi-kit dax`) and automated screenshots (`pbi-kit capture`) — run directly on Windows, or over SSH from macOS/Linux.
 
 ---
 

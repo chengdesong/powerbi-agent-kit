@@ -51,25 +51,39 @@
 
 ## 安装
 
-### 核心 CLI（零第三方运行时依赖）
+### 方式一：一行命令直接安装（推荐，不用先下载代码）
 
-开箱即用，支持 `gate`、`map`、`inspect --layout-only`、`dax`、`capture`：
-
-```bash
-pip install .
-```
-
-### 完整 `.pbix` DataModel / DAX / M 提取
-
-安装可选依赖 `pbixray`，解锁 `pbi-kit inspect` 的完整语义模型逆向提取能力：
+- **完整版（推荐）**：能完整拆解 `.pbix` 里的数据表、DAX 公式和 Power Query 取数脚本，同时包含全部 PBIP 开发、检查与验收功能：
 
 ```bash
-pip install ".[pbix]"
+pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"
 ```
 
-**环境要求**：
-- Python `>= 3.10`（支持 Windows、macOS、Linux）
-- 仅 `pbi-kit dax` 与 `pbi-kit capture` 需要 Windows 端安装 Power BI Desktop（Windows 本地直接运行，或从 macOS/Linux 通过 SSH 连接）。
+- **轻量版（零额外依赖）**：如果你只做 PBIP 检查/开发，或只需要看 `.pbix` 页面结构（`--layout-only`），不装 `pbixray` 也能用：
+
+```bash
+pip install git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git
+```
+
+### 方式二：下载完整仓库（含规范文档、模板、示例工程与 `SKILL.md`）
+
+```bash
+git clone https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git
+cd powerbi-agent-kit
+pip install ".[pbix]"   # 完整版（若只需轻量版，改为 pip install .）
+```
+
+> **最省事的用法**：直接把本仓库链接发给 Claude Code / Cursor / Codex / Antigravity，让 AI 帮你完成安装并读取 [`SKILL.md`](SKILL.md)。
+
+**确认安装成功**：
+
+```bash
+pbi-kit --version
+```
+
+**环境要求（大白话）**：
+- 电脑装有 **Python 3.10 或更高版本**（Windows / macOS / Linux 均可）。
+- 拆解 `.pbix`、索引和体检 PBIP **不需要** Power BI Desktop；只有执行自动 DAX 对账（`pbi-kit dax`）和自动截图（`pbi-kit capture`）时，才需要 Windows 端装有 Power BI Desktop（Windows 本地直接运行，或从 macOS/Linux 通过 SSH 连接）。
 
 ---
 

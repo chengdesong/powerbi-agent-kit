@@ -51,7 +51,18 @@ Reverse-engineer `.pbix` workbooks without opening Desktop, develop and index **
 
 ## Installation
 
-### Option 1: One-Line Install (Recommended — no manual download needed)
+### Option 1: Let Your AI Agent Install It (Easiest)
+
+Copy and paste this prompt into **Claude Code, Cursor, Codex, or Antigravity**:
+
+```text
+Please install and configure powerbi-agent-kit from https://github.com/ryangucheng2022-sudo/powerbi-agent-kit:
+1. Run `pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"` and verify with `pbi-kit --version`.
+2. Register `SKILL.md`, `docs/`, and `templates/` from that repo as an available Power BI skill in my environment.
+3. Check my OS (Windows vs macOS/Linux) and tell me whether `pbi-kit dax` and `pbi-kit capture` will run natively on Windows or need an `--ssh-host` setup.
+```
+
+### Option 2: One-Line Manual Install
 
 - **Full Edition (Recommended)** — unlocks full `.pbix` DataModel, DAX measure, and Power Query M extraction (plus all PBIP development, linting, and Desktop verification features):
 
@@ -65,15 +76,13 @@ pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-su
 pip install git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git
 ```
 
-### Option 2: Download Full Repository (includes design docs, templates, examples & `SKILL.md`)
+### Option 3: Download Full Repository (includes design docs, templates, examples & `SKILL.md`)
 
 ```bash
 git clone https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git
 cd powerbi-agent-kit
 pip install ".[pbix]"   # Full Edition (use `pip install .` for Lightweight Edition)
 ```
-
-> **Easiest way for AI Agent users**: Paste this repo URL into Claude Code, Cursor, Codex, or Antigravity and ask it to install `pbi-kit` and follow [`SKILL.md`](SKILL.md).
 
 **Verify installation**:
 

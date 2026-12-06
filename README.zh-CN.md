@@ -51,7 +51,18 @@
 
 ## 安装
 
-### 方式一：一行命令直接安装（推荐，不用先下载代码）
+### 方式一：复制给 AI 助手自动安装（最省事）
+
+直接把下面这段话发给 **Claude Code / Cursor / Codex / Antigravity**：
+
+```text
+请帮我安装并配置 powerbi-agent-kit（仓库：https://github.com/ryangucheng2022-sudo/powerbi-agent-kit）：
+1. 运行 `pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"` 并用 `pbi-kit --version` 验证安装成功。
+2. 把该仓库的 `SKILL.md`、`docs/` 与 `templates/` 配置成我的 Power BI 技能。
+3. 检查我当前操作系统（Windows 还是 macOS/Linux），并告诉我后续 `pbi-kit dax` / `capture` 是本地直接跑还是需要配置 `--ssh-host`。
+```
+
+### 方式二：一行命令手动安装
 
 - **完整版（推荐）**：能完整拆解 `.pbix` 里的数据表、DAX 公式和 Power Query 取数脚本，同时包含全部 PBIP 开发、检查与验收功能：
 
@@ -65,15 +76,13 @@ pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-su
 pip install git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git
 ```
 
-### 方式二：下载完整仓库（含规范文档、模板、示例工程与 `SKILL.md`）
+### 方式三：下载完整仓库（含规范文档、模板、示例工程与 `SKILL.md`）
 
 ```bash
 git clone https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git
 cd powerbi-agent-kit
 pip install ".[pbix]"   # 完整版（若只需轻量版，改为 pip install .）
 ```
-
-> **最省事的用法**：直接把本仓库链接发给 Claude Code / Cursor / Codex / Antigravity，让 AI 帮你完成安装并读取 [`SKILL.md`](SKILL.md)。
 
 **确认安装成功**：
 

@@ -1,0 +1,8 @@
+# Changelog
+
+## v0.1.0 (2026-12-06)
+
+- **Cross-platform `.pbix` inspector (`pbi-kit inspect`)**: extracts `Report/Layout` pages, visuals, field bindings, and filters with pure Python stdlib (`--layout-only`), plus optional `pbixray` DataModel extraction (Power Query M classification, relationships, DAX tables/columns/measures) and `data_source_audit.json`.
+- **Deterministic PBIP quality gate (`pbi-kit gate`)**: validates TMDL semantic models and PBIR reports (`PBI-M00`..`PBI-R03`) and supports pluggable JSON custom warehouse rules (`--rules-file`, `PBI-C01` + regex pattern rules).
+- **Windows Desktop SSH automation (`scripts/win/`)**: PowerShell + SSH helpers to evaluate live DAX queries against `msmdsrv.exe` (`eval_dax.ps1` / `remote_eval_dax.sh`) and capture page-by-page Power BI Desktop screenshots via interactive Session 1 (`capture_pbip.ps1` / `remote_verify_pbip.sh`).
+- **Worked example & tests**: includes `examples/sample-sales-pbip`, `examples/custom-rules.example.json`, `SKILL.md`, docs, and offline `unittest` suite across Ubuntu, macOS, and Windows.

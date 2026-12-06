@@ -1,0 +1,21 @@
+{
+  "deprecated_tables": [
+    "stg_legacy_budget_temp"
+  ],
+  "pattern_rules": [
+    {
+      "id": "PBI-C02",
+      "severity": "error",
+      "when_contains": "dim_customer",
+      "must_match": "GROUP\\s+BY\\s+.*customer_id",
+      "message": "dim_customer must be deduplicated with GROUP BY customer_id."
+    },
+    {
+      "id": "PBI-C03",
+      "severity": "warning",
+      "when_contains": "fact_sales",
+      "must_not_match": "SELECT\\s+\\*",
+      "message": "Avoid SELECT * in fact_sales partition; select explicit columns."
+    }
+  ]
+}

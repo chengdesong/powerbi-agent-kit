@@ -1,0 +1,17 @@
+table DimDate
+
+	column Date
+		dataType: dateTime
+		formatString: Short Date
+
+	column Year
+		dataType: int64
+		formatString: 0
+
+	partition DimDate = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database("dw.example.com", "AnalyticsDW", [Query="SELECT Date, Year FROM dim_date"])
+				in
+				    Source

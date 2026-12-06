@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "powerbi-agent-kit"
+version = "0.1.0"
+description = "Cross-platform Power BI toolkit & AI agent skill: inspect .pbix without Windows, lint PBIP (TMDL+PBIR) deterministically, and automate DAX & screenshot verification over SSH"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+pbix = ["pbixray>=0.3"]
+
+[project.scripts]
+pbi-kit = "pbi_kit.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["pbi_kit*"]

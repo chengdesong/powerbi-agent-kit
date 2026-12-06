@@ -1,0 +1,167 @@
+"""Offline unit tests for pbi_kit.pbip_gate and CLI `gate` command."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from pbi_kit.cli import main as cli_main
+from pbi_kit.pbip_gate import run_gate
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SAMPLE_PBIP = REPO_ROOT / "examples" / "sample-sales-pbip"
+SAMPLE_RULES = REPO_ROOT / "examples" / "custom-rules.example.json"
+
+
+class TestPbipGate(unittest.TestCase):
+    def _copy_sample(self, tmp_dir: str) -> Path:
+        dest = Path(tmp_dir) / "sample-sales-pbip"
+        shutil.copytree(SAMPLE_PBIP, dest)
+        return dest
+
+    def test_sample_sales_pbip_passes_cleanly(self):
+        summary, code = run_gate(SAMPLE_PBIP)
+        self.assertEqual(code, 0)
+        self.assertEqual(summary["status"], "PASS")
+        self.assertEqual(summary["error_count"], 0)
+        self.assertEqual(summary["warning_count"], 0)
+        self.assertEqual(summary["tables_checked"], 2)
+        self.assertEqual(summary["visuals_checked"], 1)
+
+    def test_missing_project_dirs_returns_code_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            summary, code = run_gate(Path(tmp))
+        self.assertEqual(code, 2)
+        self.assertEqual(summary["status"], "FAIL")
+
+    def test_pbi_m00_missing_tables_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._copy_sample(tmp)
+            shutil.rmtree(proj / "Sales.SemanticModel" / "definition" / "tables")
+            summary, code = run_gate(proj)
+        self.assertEqual(code, 2)
+        rules = [f["rule"] for f in summary["findings"]]
+        self.assertIn("PBI-M00", rules)
+
+    def test_pbi_m01_missing_format_string_and_doc_comment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._copy_sample(tmp)
+            tmdl = proj / "Sales.SemanticModel" / "definition" / "tables" / "FactSales.tmdl"
+            tmdl.write_text(
+                "table FactSales\n\n\tmeasure 'Net Sales' = SUM(FactSales[Revenue])\n\n\tcolumn Revenue\n\t\tdataType: double\n",
+                encoding="utf-8",
+            )
+            summary, code = run_gate(proj)
+        self.assertEqual(code, 2)
+        m01 = [f for f in summary["findings"] if f["rule"] == "PBI-M01"]
+        severities = {f["severity"] for f in m01}
+        self.assertEqual(severities, {"error", "warning"})
+
+    def test_pbi_m02_bidirectional_relationship_warning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._copy_sample(tmp)
+            rel = proj / "Sales.SemanticModel" / "definition" / "relationships.tmdl"
+            rel.write_text(
+                rel.read_text(encoding="utf-8") + "\tcrossFilteringBehavior: bothDirections\n",
+                encoding="utf-8",
+            )
+            summary, code = run_gate(proj)
+            self.assertEqual(code, 0)
+            self.assertIn("PBI-M02", [f["rule"] for f in summary["findings"]])
+
+            _, strict_code = run_gate(proj, fail_on_warning=True)
+            self.assertEqual(strict_code, 2)
+
+    def test_pbi_m03_raw_division_warning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._copy_sample(tmp)
+            tmdl = proj / "Sales.SemanticModel" / "definition" / "tables" / "FactSales.tmdl"
+            tmdl.write_text(
+                tmdl.read_text(encoding="utf-8")
+                + "\n\t/// Raw ratio\n\tmeasure 'Ratio' = [Total Cost] / [Total Revenue]\n\t\tformatString: 0.0%\n",
+                encoding="utf-8",
+            )
+            summary, code = run_gate(proj)
+        self.assertEqual(code, 0)
+        self.assertIn("PBI-M03", [f["rule"] for f in summary["findings"]])
+
+    def test_pbi_d01_and_s01_m_partition_violations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._copy_sample(tmp)
+            tmdl = proj / "Sales.SemanticModel" / "definition" / "tables" / "DimDate.tmdl"
+            tmdl.write_text(
+                'table DimDate\n\n\tcolumn Date\n\n\tpartition DimDate = m\n\t\tsource =\n\t\t\tlet\n\t\t\t\tPwd = "Password=secret123",\n\t\t\t\tFile = "C:\\\\Users\\\\alice\\\\data.xlsx",\n\t\t\t\tQ = "DELETE FROM dim_date"\n\t\t\tin Q\n',
+                encoding="utf-8",
+            )
+            summary, code = run_gate(proj)
+        self.assertEqual(code, 2)
+        rules = {f["rule"] for f in summary["findings"]}
+        self.assertIn("PBI-D01", rules)
+        self.assertIn("PBI-S01", rules)
+
+    def test_pbi_r01_unknown_table_and_missing_field(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._copy_sample(tmp)
+            vis = (
+                proj
+                / "Sales.Report"
+                / "definition"
+                / "pages"
+                / "overview"
+                / "visuals"
+                / "card_revenue"
+                / "visual.json"
+            )
+            data = json.loads(vis.read_text(encoding="utf-8"))
+            data["visual"]["query"]["queryState"]["Values"]["projections"][0]["field"]["Measure"]["Property"] = "NonExistent"
+            data["visual"]["query"]["queryState"]["Values"]["projections"][1]["field"]["Column"]["Expression"]["SourceRef"]["Entity"] = "GhostTable"
+            vis.write_text(json.dumps(data), encoding="utf-8")
+            summary, code = run_gate(proj)
+        self.assertEqual(code, 2)
+        r01 = [f for f in summary["findings"] if f["rule"] == "PBI-R01"]
+        self.assertEqual(len(r01), 2)
+
+    def test_pbi_r02_missing_page_in_page_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._copy_sample(tmp)
+            pages_json = proj / "Sales.Report" / "definition" / "pages" / "pages.json"
+            pdata = json.loads(pages_json.read_text(encoding="utf-8"))
+            pdata["pageOrder"].append("missing_page")
+            pages_json.write_text(json.dumps(pdata), encoding="utf-8")
+            summary, code = run_gate(proj)
+        self.assertEqual(code, 2)
+        self.assertIn("PBI-R02", [f["rule"] for f in summary["findings"]])
+
+    def test_pbi_r03_require_custom_theme_opt_in(self):
+        summary_default, code_default = run_gate(SAMPLE_PBIP, require_custom_theme=False)
+        self.assertEqual(code_default, 0)
+        self.assertEqual(summary_default["warning_count"], 0)
+
+        summary_req, code_req = run_gate(SAMPLE_PBIP, require_custom_theme=True)
+        self.assertEqual(code_req, 0)
+        self.assertEqual(summary_req["warning_count"], 1)
+        self.assertEqual(summary_req["findings"][0]["rule"], "PBI-R03")
+
+    def test_custom_rules_file_catches_deprecated_and_pattern_violations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._copy_sample(tmp)
+            tmdl = proj / "Sales.SemanticModel" / "definition" / "tables" / "FactSales.tmdl"
+            tmdl.write_text(
+                'table FactSales\n\n\t/// Total\n\tmeasure \'Total Revenue\' = SUM(FactSales[Revenue])\n\t\tformatString: #,0.0\n\n\tcolumn Revenue\n\n\tpartition FactSales = m\n\t\tsource = "SELECT * FROM fact_sales JOIN dim_customer ON 1=1 JOIN stg_legacy_budget_temp ON 1=1"\n',
+                encoding="utf-8",
+            )
+            summary, code = run_gate(proj, rules_file=SAMPLE_RULES)
+        self.assertEqual(code, 2)
+        rules = {f["rule"] for f in summary["findings"]}
+        self.assertEqual(rules, {"PBI-C01", "PBI-C02", "PBI-C03"})
+
+    def test_cli_gate_exit_code_and_pbip_file_arg(self):
+        code = cli_main(["gate", str(SAMPLE_PBIP / "Sales.pbip")])
+        self.assertEqual(code, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

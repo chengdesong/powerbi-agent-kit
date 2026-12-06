@@ -1,0 +1,30 @@
+table FactSales
+
+	/// Total recognized sales revenue
+	measure 'Total Revenue' = SUM(FactSales[Revenue])
+		formatString: #,0.0
+
+	/// Total order cost
+	measure 'Total Cost' = SUM(FactSales[Cost])
+		formatString: #,0.0
+
+	/// Gross margin percentage guarded against zero denominator
+	measure 'Gross Margin %' = DIVIDE([Total Revenue] - [Total Cost], [Total Revenue], 0)
+		formatString: 0.0%
+
+	column OrderDate
+		dataType: dateTime
+
+	column Revenue
+		dataType: double
+
+	column Cost
+		dataType: double
+
+	partition FactSales = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database("dw.example.com", "AnalyticsDW", [Query="SELECT OrderDate, Revenue, Cost FROM fact_sales"])
+				in
+				    Source

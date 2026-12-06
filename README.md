@@ -1,0 +1,109 @@
+# powerbi-agent-kit
+
+English | [简体中文](README.zh-CN.md)
+
+**Cross-platform Power BI engineering toolkit & AI agent skill**: inspect `.pbix` files on macOS/Linux without Power BI Desktop, lint PBIP (`TMDL` + `PBIR`) projects deterministically, and automate live DAX reconciliation and screenshot capture on Windows over SSH.
+
+## Why this exists
+
+AI coding agents run mostly on macOS/Linux, while Power BI Desktop only runs on Windows. Without deterministic tooling, agents hit three walls:
+
+1. **Opaque `.pbix` binaries** — agents cannot read visual bindings, Power Query M sources, or DAX measures from `.pbix` archives.
+2. **Silent PBIP breakage** — editing `TMDL` or `PBIR` JSON by hand easily leaves dangling visual bindings, missing `formatString`s, raw `/` division, or hardcoded credentials.
+3. **Windows Session 0 trap** — running Power BI Desktop over SSH lands in non-interactive Session 0 (no GUI, black screenshots) unless launched in interactive Session 1, and querying the local Analysis Services engine (`msmdsrv.exe`) requires discovering its dynamic port.
+
+`powerbi-agent-kit` solves all three in one lightweight package.
+
+## Architecture
+
+```text
+  macOS / Linux / CI (pure Python)              Windows Host (via SSH)
+ ┌─────────────────────────────────┐          ┌──────────────────────────────┐
+ │ pbi-kit inspect --pbix ...      │          │ scripts/win/capture_pbip.ps1 │
+ │   └─► report_structure.md       │   SSH    │   └─► Session 1 TaskSched    │
+ │   └─► data_source_audit.json    │ ───────► │       + Page Screenshots     │
+ │                                 │          │                              │
+ │ pbi-kit gate <pbip_dir>         │   SSH    │ scripts/win/eval_dax.ps1     │
+ │   └─► TMDL + PBIR + Custom JSON │ ───────► │   └─► msmdsrv.exe AdomdClient│
+ └─────────────────────────────────┘          └──────────────────────────────┘
+```
+
+## Install
+
+```bash
+# Core CLI (pure stdlib: PBIP gate + .pbix layout inspection)
+pip install git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git
+
+# With full .pbix DataModel extraction (Power Query M, DAX, relationships via pbixray)
+pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"
+```
+
+## Quick start
+
+### 1. Lint a PBIP project (`pbi-kit gate`)
+
+```bash
+pbi-kit gate examples/sample-sales-pbip
+# Optional: pluggable warehouse rules, custom theme check, strict warnings
+pbi-kit gate examples/sample-sales-pbip \
+  --rules-file examples/custom-rules.example.json \
+  --require-custom-theme \
+  --fail-on-warning
+```
+
+Outputs a machine-readable JSON report (`status: "PASS" | "FAIL"`, exit code `0` on pass, `2` on fail).
+
+### 2. Inspect a `.pbix` file without Windows (`pbi-kit inspect`)
+
+```bash
+# Pure stdlib layout/visual/filter extraction
+pbi-kit inspect --pbix report.pbix --out-dir ./audit_out --layout-only
+
+# Full DataModel extraction (requires [pbix] extra)
+pbi-kit inspect --pbix report.pbix --out-dir ./audit_out
+```
+
+Generates `report_structure.md`, `data_source_audit.json` (classifying `SQL_SERVER`, `MANUAL_SHAREPOINT_OR_FILE`, `HYBRID_SQL_AND_MANUAL`, `INLINE_OR_CALCULATED`), and `model_summary.md`.
+
+### 3. Automate Windows Power BI Desktop over SSH (`scripts/win/`)
+
+```bash
+export WIN_PBI_HOST=your-windows-ssh-host
+
+# Sync PBIP, launch in interactive Session 1, capture page-by-page PNGs
+./scripts/win/remote_verify_pbip.sh ./examples/sample-sales-pbip Sales.pbip ./screenshots 1
+
+# Run a live DAX query against the open Power BI Desktop model (msmdsrv.exe)
+./scripts/win/remote_eval_dax.sh 'EVALUATE ROW("Revenue", [Total Revenue])' FactSales
+```
+
+## Built-in PBIP Quality Gate Rules
+
+| Rule | Severity | Target | Check |
+|---|---|---|---|
+| `PBI-M00` | error | TMDL | `definition/tables` directory exists |
+| `PBI-M01` | error / warning | TMDL | Every measure has `formatString:` (error) and `///` doc comment (warning) |
+| `PBI-M02` | warning | TMDL | Bidirectional relationship (`bothDirections`) in `relationships.tmdl` |
+| `PBI-M03` | warning | TMDL | Raw `/` division in DAX measure without `DIVIDE()` |
+| `PBI-D01` | error | M partition | Prohibited SQL write/DDL keywords (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `TRUNCATE`) |
+| `PBI-S01` | error / warning | M partition | Plaintext credentials (`Password=`, `Pwd=`, `Bearer ...`) or hardcoded local user paths |
+| `PBI-R01` | error | PBIR | Visual field binding (`Column`/`Measure`) exists in TMDL |
+| `PBI-R02` | error | PBIR | Every `pageOrder` entry in `pages.json` has `<pageId>/page.json` |
+| `PBI-R03` | warning | PBIR | `report.json` registers `customTheme` (enabled via `--require-custom-theme`) |
+| `PBI-C01`+ | configurable | M partition | Pluggable deprecated-table and regex rules via `--rules-file` |
+
+## AI Agent Integration
+
+Drop [SKILL.md](SKILL.md) into your agent's skill directory (Antigravity, Claude Code, Codex). It encodes the 4-stage workflow (`inspect` → author `TMDL`/`PBIR` → `gate` → Windows DAX & screenshot verification) plus references:
+- [docs/tmdl-pbir-cheatsheet.md](docs/tmdl-pbir-cheatsheet.md)
+- [docs/dax-to-sql-pitfalls.md](docs/dax-to-sql-pitfalls.md)
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).

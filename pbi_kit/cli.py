@@ -11,6 +11,7 @@ from typing import List, Optional
 
 from pbi_kit import __version__
 from pbi_kit.pbip_gate import run_gate
+from pbi_kit.pbip_map import map_pbip
 from pbi_kit.pbix_inspect import DEFAULT_TABLE_PATTERN, inspect_pbix
 
 
@@ -63,6 +64,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Regex for identifying warehouse table names in Power Query M expressions",
     )
 
+    p_map = sub.add_parser("map", help="Index TMDL tables/measures (with line numbers) and PBIR pages.")
+    p_map.add_argument("pbip_path", type=Path, help="Path to .pbip file or project root directory")
+    p_map.add_argument("--filter", default=None, help="Case-insensitive keyword filter for tables/measures/pages")
+    p_map.add_argument("--summary", action="store_true", help="Omit measures list and return counts + tables + pages")
+
     return parser
 
 
@@ -95,6 +101,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             table_pattern=args.table_pattern,
         )
         print(json.dumps(result["audit"], ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "map":
+        try:
+            idx = map_pbip(args.pbip_path, filter_text=args.filter, summary_only=args.summary)
+        except FileNotFoundError as exc:
+            print(json.dumps({"error": str(exc)}, ensure_ascii=False, indent=2))
+            return 2
+        print(json.dumps(idx, ensure_ascii=False, indent=2))
         return 0
 
     return 2

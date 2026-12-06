@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.0 (2026-12-06)
+
+- **PBIP line-number indexer (`pbi-kit map`)**: indexes TMDL tables, measures (with exact 1-based line numbers), relationships, and PBIR pages (`--filter`, `--summary`) so AI agents can make surgical edits without reading entire projects.
+- **Full Agent Skill & Spec Template**: upgraded `SKILL.md` with all 4 development modes (`CREATE` / `ENHANCE` / `MIGRATE` / `REPAIR`), 4-layer G1–G4 acceptance gates, and strict 4-level delivery status grading, plus `templates/report-spec-template.md`.
+- **Tests**: expanded to 25 offline unit tests.
+
+
 ## v0.2.0 (2026-12-06)
 
 - **Executable Design & Modeling Gate Rules (`pbi-kit gate`)**:

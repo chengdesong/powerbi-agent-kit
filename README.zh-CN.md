@@ -50,6 +50,13 @@ pbi-kit inspect --pbix report.pbix --out-dir ./audit_out --layout-only
 pbi-kit inspect --pbix report.pbix --out-dir ./audit_out
 ```
 
+### 3. 精准定位 PBIP 行号与页面（`pbi-kit map`）
+
+```bash
+# 增量修改前先查表、度量值精确行号与页面视觉数量，避免盲读全库
+pbi-kit map examples/sample-sales-pbip --filter Revenue
+```
+
 输出 `report_structure.md`、`data_source_audit.json`（自动识别 `SQL_SERVER` / `MANUAL_SHAREPOINT_OR_FILE` / `HYBRID_SQL_AND_MANUAL` / `INLINE_OR_CALCULATED`）与 `model_summary.md`。
 
 ### 3. SSH 远程驱动 Windows Power BI Desktop（`scripts/win/`）

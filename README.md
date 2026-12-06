@@ -63,6 +63,13 @@ pbi-kit inspect --pbix report.pbix --out-dir ./audit_out --layout-only
 pbi-kit inspect --pbix report.pbix --out-dir ./audit_out
 ```
 
+### 3. Index a PBIP project before editing (`pbi-kit map`)
+
+```bash
+# Locate exact TMDL table/measure line numbers and PBIR page visual counts
+pbi-kit map examples/sample-sales-pbip --filter Revenue
+```
+
 Generates `report_structure.md`, `data_source_audit.json` (classifying `SQL_SERVER`, `MANUAL_SHAREPOINT_OR_FILE`, `HYBRID_SQL_AND_MANUAL`, `INLINE_OR_CALCULATED`), and `model_summary.md`.
 
 ### 3. Automate Windows Power BI Desktop over SSH (`scripts/win/`)
@@ -99,7 +106,8 @@ export WIN_PBI_HOST=your-windows-ssh-host
 
 ## AI Agent Integration
 
-Drop [SKILL.md](SKILL.md) into your agent's skill directory (Antigravity, Claude Code, Codex). It encodes the 4-stage workflow (`inspect` → author `TMDL`/`PBIR` → `gate` → Windows DAX & screenshot verification) plus references:
+Drop [SKILL.md](SKILL.md) into your agent's skill directory (Antigravity, Claude Code, Codex). It encodes the 4 development modes (`CREATE`/`ENHANCE`/`MIGRATE`/`REPAIR`), 4-layer G1–G4 acceptance gates, and references:
+- [templates/report-spec-template.md](templates/report-spec-template.md) — Pre-coding specification & acceptance contract
 - [docs/tmdl-pbir-cheatsheet.md](docs/tmdl-pbir-cheatsheet.md)
 - [docs/dax-to-sql-pitfalls.md](docs/dax-to-sql-pitfalls.md)
 - [docs/report-design-and-ibcs.md](docs/report-design-and-ibcs.md) — 3-30-300 layout, IBCS variance, SaaS canvas, and anti-pattern rules

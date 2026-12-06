@@ -44,7 +44,6 @@ Use this skill when building, auditing, migrating, or repairing Power BI `.pbix`
 3. **Design**: follow `docs/modeling-and-dax-standards.md` and `docs/report-design-and-ibcs.md`; use `examples/saas-clean-theme.json` as a neutral baseline theme if no corporate theme is provided.
 4. **Author PBIP**: follow `docs/tmdl-pbir-cheatsheet.md` (Tab indentation, `///` docs, `formatString`, `DIVIDE()`, `summarizeBy: none` on numeric keys/years).
 5. **Run G1 Gate**: `pbi-kit gate <pbip_path>` (optionally `--rules-file`, `--require-custom-theme`, `--fail-on-warning`). Must reach `status: "PASS"`.
-6. **Run G2–G4 on Windows (Optional, over SSH)**:
-   - Set `export WIN_PBI_HOST=<your-windows-ssh-host>`.
-   - Capture screenshots: `scripts/win/remote_verify_pbip.sh <pbip_dir> <file.pbip> ./out_dir <page_count>`.
-   - Reconcile DAX: `scripts/win/remote_eval_dax.sh "EVALUATE ROW(\"Rev\", [Total Revenue])" FactSales`.
+6. **Run G2–G4 in Power BI Desktop**:
+   - **Windows (native)**: run `pbi-kit capture <pbip_path> --pages <N> --out ./out_dir` and `pbi-kit dax "EVALUATE ROW(\"Rev\", [Total Revenue])" --expected-table FactSales` directly.
+   - **macOS / Linux (over SSH)**: set `export WIN_PBI_HOST=<your-windows-ssh-host>` (or pass `--ssh-host`) and run the same `pbi-kit capture` / `pbi-kit dax` commands.

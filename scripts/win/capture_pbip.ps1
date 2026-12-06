@@ -1,7 +1,7 @@
 # Launch a PBIP project in Power BI Desktop (interactive Session 1) and capture page-by-page screenshots.
 param(
     [string]$PbipPath = "",
-    [int]$PageCount = 1,
+    [int]$PageCount = 0,
     [string]$WorkDir = "C:\pbi-agent-work"
 )
 
@@ -13,7 +13,7 @@ $pagesFile = Join-Path $WorkDir "target_pages.txt"
 if (-not $PbipPath -and (Test-Path $targetFile)) {
     $PbipPath = (Get-Content $targetFile -Raw).Trim()
 }
-if (Test-Path $pagesFile) {
+if ($PageCount -le 0 -and (Test-Path $pagesFile)) {
     $pVal = (Get-Content $pagesFile -Raw).Trim()
     if ($pVal -match '^\d+$') { $PageCount = [int]$pVal }
 }

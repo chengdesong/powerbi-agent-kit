@@ -72,16 +72,19 @@ pbi-kit map examples/sample-sales-pbip --filter Revenue
 
 Generates `report_structure.md`, `data_source_audit.json` (classifying `SQL_SERVER`, `MANUAL_SHAREPOINT_OR_FILE`, `HYBRID_SQL_AND_MANUAL`, `INLINE_OR_CALCULATED`), and `model_summary.md`.
 
-### 3. Automate Windows Power BI Desktop over SSH (`scripts/win/`)
+### 4. Verify in Power BI Desktop (`pbi-kit capture` & `pbi-kit dax`)
+
+Works **natively on Windows** (zero SSH or Bash required) and **remotely from macOS/Linux over SSH**:
 
 ```bash
+# Windows (native — runs locally in PowerShell)
+pbi-kit capture .\examples\sample-sales-pbip --pages 1 --out .\screenshots\overview.png
+pbi-kit dax "EVALUATE ROW(\"Revenue\", [Total Revenue])" --expected-table FactSales
+
+# macOS / Linux -> Windows over SSH (pass --ssh-host or set WIN_PBI_HOST)
 export WIN_PBI_HOST=your-windows-ssh-host
-
-# Sync PBIP, launch in interactive Session 1, capture page-by-page PNGs
-./scripts/win/remote_verify_pbip.sh ./examples/sample-sales-pbip Sales.pbip ./screenshots 1
-
-# Run a live DAX query against the open Power BI Desktop model (msmdsrv.exe)
-./scripts/win/remote_eval_dax.sh 'EVALUATE ROW("Revenue", [Total Revenue])' FactSales
+pbi-kit capture ./examples/sample-sales-pbip --pages 1 --out ./screenshots/overview.png
+pbi-kit dax 'EVALUATE ROW("Revenue", [Total Revenue])' --expected-table FactSales
 ```
 
 ## Built-in PBIP Quality Gate Rules

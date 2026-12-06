@@ -59,16 +59,19 @@ pbi-kit map examples/sample-sales-pbip --filter Revenue
 
 输出 `report_structure.md`、`data_source_audit.json`（自动识别 `SQL_SERVER` / `MANUAL_SHAREPOINT_OR_FILE` / `HYBRID_SQL_AND_MANUAL` / `INLINE_OR_CALCULATED`）与 `model_summary.md`。
 
-### 3. SSH 远程驱动 Windows Power BI Desktop（`scripts/win/`）
+### 4. Power BI Desktop 实时对账与截图验收（`pbi-kit capture` & `pbi-kit dax`）
+
+**Windows 用户原生开箱即用**（无需配置 SSH 或 Git Bash），**macOS/Linux 用户可通过 `--ssh-host` / `WIN_PBI_HOST` 远程驱动 Windows**：
 
 ```bash
+# Windows 本机原生运行（零 SSH / 零 Bash 依赖）
+pbi-kit capture .\examples\sample-sales-pbip --pages 1 --out .\screenshots\overview.png
+pbi-kit dax "EVALUATE ROW(\"Revenue\", [Total Revenue])" --expected-table FactSales
+
+# macOS / Linux 通过 SSH 远程驱动 Windows
 export WIN_PBI_HOST=your-windows-ssh-host
-
-# 同步 PBIP、穿透 Session 1 启动桌面端并逐页截图回传
-./scripts/win/remote_verify_pbip.sh ./examples/sample-sales-pbip Sales.pbip ./screenshots 1
-
-# 对已打开的桌面模型执行实时 DAX 查询（msmdsrv.exe）
-./scripts/win/remote_eval_dax.sh 'EVALUATE ROW("Revenue", [Total Revenue])' FactSales
+pbi-kit capture ./examples/sample-sales-pbip --pages 1 --out ./screenshots/overview.png
+pbi-kit dax 'EVALUATE ROW("Revenue", [Total Revenue])' --expected-table FactSales
 ```
 
 ## 内置质量门禁规则

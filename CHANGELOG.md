@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.4.0 (2026-12-06)
+
+- **Windows-native Power BI Desktop support (`pbi-kit dax` & `pbi-kit capture`)**: Windows users can now run live DAX queries (`msmdsrv.exe`) and capture page-by-page Desktop screenshots natively via Python + PowerShell with zero SSH or Bash setup.
+- **Unified macOS/Linux SSH mode**: passing `--ssh-host` or setting `WIN_PBI_HOST` automatically switches `pbi-kit dax` and `pbi-kit capture` to SSH + Session 1 Task Scheduler mode.
+- **Bugfix**: fixed `-PageCount` parameter precedence in `capture_pbip.ps1` so explicit `--pages N` is never overwritten by a stale `target_pages.txt`.
+- **Packaging & Tests**: bundled `pbi_kit/scripts/*.ps1` in `pyproject.toml` package-data; expanded offline test suite to 31 tests across Ubuntu, macOS, and Windows.
+
+
 ## v0.3.0 (2026-12-06)
 
 - **PBIP line-number indexer (`pbi-kit map`)**: indexes TMDL tables, measures (with exact 1-based line numbers), relationships, and PBIR pages (`--filter`, `--summary`) so AI agents can make surgical edits without reading entire projects.

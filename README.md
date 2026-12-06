@@ -85,11 +85,16 @@ export WIN_PBI_HOST=your-windows-ssh-host
 | `PBI-M01` | error / warning | TMDL | Every measure has `formatString:` (error) and `///` doc comment (warning) |
 | `PBI-M02` | warning | TMDL | Bidirectional relationship (`bothDirections`) in `relationships.tmdl` |
 | `PBI-M03` | warning | TMDL | Raw `/` division in DAX measure without `DIVIDE()` |
+| `PBI-M04` | warning | TMDL | Numeric Key/ID/Code/Year column missing `summarizeBy: none` |
+| `PBI-M05` | warning | TMDL | `FILTER(ALL(...))` full-table scan anti-pattern in DAX |
 | `PBI-D01` | error | M partition | Prohibited SQL write/DDL keywords (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `TRUNCATE`) |
 | `PBI-S01` | error / warning | M partition | Plaintext credentials (`Password=`, `Pwd=`, `Bearer ...`) or hardcoded local user paths |
 | `PBI-R01` | error | PBIR | Visual field binding (`Column`/`Measure`) exists in TMDL |
 | `PBI-R02` | error | PBIR | Every `pageOrder` entry in `pages.json` has `<pageId>/page.json` |
 | `PBI-R03` | warning | PBIR | `report.json` registers `customTheme` (enabled via `--require-custom-theme`) |
+| `PBI-R04` | warning | PBIR | Page visual count exceeds `--max-visuals-per-page` (default `15`) |
+| `PBI-R05` | warning | PBIR | Page canvas slicer count exceeds `--max-slicers-per-page` (default `3`) |
+| `PBI-R06` | warning | PBIR | Demo/backup/temp page name residue or invisible alignment characters (`\u200e`) |
 | `PBI-C01`+ | configurable | M partition | Pluggable deprecated-table and regex rules via `--rules-file` |
 
 ## AI Agent Integration
@@ -97,6 +102,9 @@ export WIN_PBI_HOST=your-windows-ssh-host
 Drop [SKILL.md](SKILL.md) into your agent's skill directory (Antigravity, Claude Code, Codex). It encodes the 4-stage workflow (`inspect` → author `TMDL`/`PBIR` → `gate` → Windows DAX & screenshot verification) plus references:
 - [docs/tmdl-pbir-cheatsheet.md](docs/tmdl-pbir-cheatsheet.md)
 - [docs/dax-to-sql-pitfalls.md](docs/dax-to-sql-pitfalls.md)
+- [docs/report-design-and-ibcs.md](docs/report-design-and-ibcs.md) — 3-30-300 layout, IBCS variance, SaaS canvas, and anti-pattern rules
+- [docs/modeling-and-dax-standards.md](docs/modeling-and-dax-standards.md) — Star Schema, metadata hygiene, and DAX performance rules
+- [examples/saas-clean-theme.json](examples/saas-clean-theme.json) — Neutral SaaS theme template (`#F8FAFC` canvas + rounded white cards)
 
 ## Tests
 

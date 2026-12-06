@@ -72,12 +72,23 @@ export WIN_PBI_HOST=your-windows-ssh-host
 | `PBI-M01` | error / warning | TMDL | 度量值必须包含 `formatString:`（error）与 `///` 说明注释（warning） |
 | `PBI-M02` | warning | TMDL | 检查 `relationships.tmdl` 中的双向筛选（`bothDirections`） |
 | `PBI-M03` | warning | TMDL | 检测未使用 `DIVIDE()` 的裸 `/` 除法 |
+| `PBI-M04` | warning | TMDL | 数值型 Key/ID/Code/Year 列未设置 `summarizeBy: none` |
+| `PBI-M05` | warning | TMDL | 检测 `FILTER(ALL(...))` 全表扫描反模式 |
 | `PBI-D01` | error | M 分区 | 拦截 SQL 写操作与 DDL（`INSERT`/`UPDATE`/`DELETE`/`DROP`/`ALTER`/`TRUNCATE`） |
 | `PBI-S01` | error / warning | M 分区 | 检测明文凭据（`Password=`/`Pwd=`/`Bearer`）与硬编码本机路径 |
 | `PBI-R01` | error | PBIR | 校验所有视觉对象字段绑定（`Column`/`Measure`）在 TMDL 中真实存在 |
 | `PBI-R02` | error | PBIR | 校验 `pages.json` 的 `pageOrder` 均存在对应 `page.json` |
 | `PBI-R03` | warning | PBIR | 校验 `report.json` 是否注册 `customTheme`（通过 `--require-custom-theme` 开启） |
+| `PBI-R04` | warning | PBIR | 单页视觉对象数量超过 `--max-visuals-per-page`（默认 `15`） |
+| `PBI-R05` | warning | PBIR | 单页画布切片器超过 `--max-slicers-per-page`（默认 `3`） |
+| `PBI-R06` | warning | PBIR | 页面名残留 `demo`/`backup`/`temp` 或含不可见对齐字符（`\u200e`） |
 | `PBI-C01`+ | 可配置 | M 分区 | 通过 `--rules-file` 注入废弃表与正则规范检查 |
+
+## 设计与建模规范
+
+- [docs/report-design-and-ibcs.md](docs/report-design-and-ibcs.md) — 3-30-300 布局、IBCS 偏差表达、SaaS 视觉层次与反模式红线
+- [docs/modeling-and-dax-standards.md](docs/modeling-and-dax-standards.md) — 星型模型、元数据治理与 DAX 性能铁律
+- [examples/saas-clean-theme.json](examples/saas-clean-theme.json) — 通用中性 SaaS 主题模板（`#F8FAFC` 冷灰画布 + 圆角白卡）
 
 ## 测试
 

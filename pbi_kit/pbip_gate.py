@@ -7,6 +7,8 @@ Built-in rules:
     and a `///` description comment (warning).
   - PBI-M02 (warning): Bidirectional relationship (`bothDirections`) detected.
   - PBI-M03 (warning): Raw `/` division in DAX measure without `DIVIDE()`.
+  - PBI-M04 (warning): Numeric Key/ID/Year column missing `summarizeBy: none`.
+  - PBI-M05 (warning): DAX `FILTER(ALL(...))` full-table scan anti-pattern.
   - PBI-D01 (error): M partition contains SQL write/DDL statements.
   - PBI-S01 (error/warning): M partition contains plaintext credentials (error)
     or hardcoded local user paths (warning).
@@ -14,6 +16,9 @@ Built-in rules:
     Column/Measure in TMDL.
   - PBI-R02 (error): pages.json `pageOrder` references a missing page.json.
   - PBI-R03 (warning, opt-in): report.json missing `themeCollection.customTheme`.
+  - PBI-R04 (warning): Page exceeds max visual count (default 15).
+  - PBI-R05 (warning): Page exceeds max canvas slicer count (default 3).
+  - PBI-R06 (warning): Page name contains demo/backup/temp residue or invisible chars.
 
 Optional custom warehouse rules (`--rules-file` JSON):
   - PBI-C01 (error): M partition references a deprecated table.
@@ -38,6 +43,11 @@ SECRET_RE = re.compile(
 LOCAL_PATH_RE = re.compile(r"([A-Za-z]:\\Users\\|/Users/[A-Za-z0-9._-]+/)")
 RAW_DIVIDE_RE = re.compile(r"(?<![</*])/(?![/*])")
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
+NUMERIC_TYPES = {"int64", "double", "decimal", "currency"}
+KEY_COL_RE = re.compile(r"(?:^year$|key$|id$|_code$|code$)", re.IGNORECASE)
+FILTER_ALL_RE = re.compile(r"\bFILTER\s*\(\s*ALL\s*\(", re.IGNORECASE)
+INVISIBLE_CHARS = ("\u200e", "\u200f", "\u200b", "\ufeff")
+DEMO_PAGE_RE = re.compile(r"(?:^|[\s_-])(demo|backup|bak|temp|tmp|test|copy)(?:$|[\s_\d-])", re.IGNORECASE)
 
 
 def _unquote_tmdl_name(raw: str) -> str:
@@ -130,6 +140,10 @@ def parse_tmdl_tables(
         cur_measure = ""
         has_format = False
         has_doc = False
+        in_column = False
+        cur_col = ""
+        col_data_type = ""
+        col_has_summarize_none = False
         in_m_partition = False
         m_lines: List[str] = []
 
@@ -156,6 +170,29 @@ def parse_tmdl_tables(
             has_format = False
             has_doc = False
 
+        def flush_column() -> None:
+            nonlocal in_column, cur_col, col_data_type, col_has_summarize_none
+            if not in_column:
+                return
+            if (
+                col_data_type in NUMERIC_TYPES
+                and KEY_COL_RE.search(cur_col)
+                and not col_has_summarize_none
+            ):
+                findings.append({
+                    "rule": "PBI-M04",
+                    "severity": "warning",
+                    "file": str(tmdl_file),
+                    "message": (
+                        f"Numeric key/year column '{table_name}.{cur_col}' ({col_data_type}) "
+                        "is missing `summarizeBy: none`."
+                    ),
+                })
+            in_column = False
+            cur_col = ""
+            col_data_type = ""
+            col_has_summarize_none = False
+
         for idx, line in enumerate(lines):
             stripped = line.strip()
             if line.startswith("table "):
@@ -164,6 +201,7 @@ def parse_tmdl_tables(
 
             if re.match(r"^\tmeasure\s+", line):
                 flush_measure()
+                flush_column()
                 in_m_partition = False
                 m_part = line.split("=", 1)[0].strip()[len("measure "):].strip()
                 cur_measure = _unquote_tmdl_name(m_part)
@@ -183,19 +221,41 @@ def parse_tmdl_tables(
                                 "prefer DIVIDE() to guard against zero denominator."
                             ),
                         })
+                    if FILTER_ALL_RE.search(rhs):
+                        findings.append({
+                            "rule": "PBI-M05",
+                            "severity": "warning",
+                            "file": str(tmdl_file),
+                            "message": (
+                                f"Measure '{table_name}.{cur_measure}' uses `FILTER(ALL(...))` full-table scan; "
+                                "prefer `CALCULATE(..., REMOVEFILTERS(...))` or `KEEPFILTERS(...)`."
+                            ),
+                        })
                 continue
 
             if re.match(r"^\tcolumn\s+", line):
                 flush_measure()
+                flush_column()
                 in_m_partition = False
                 c_part = line.strip()[len("column "):].strip()
-                columns.add(_unquote_tmdl_name(c_part))
+                cur_col = _unquote_tmdl_name(c_part)
+                columns.add(cur_col)
+                in_column = True
+                col_data_type = ""
+                col_has_summarize_none = False
                 continue
 
             if re.match(r"^\tpartition\s+", line):
                 flush_measure()
+                flush_column()
                 in_m_partition = True
                 continue
+
+            if in_column:
+                if stripped.startswith("dataType:"):
+                    col_data_type = stripped.split(":", 1)[1].strip().lower()
+                elif stripped.startswith("summarizeBy:") and stripped.split(":", 1)[1].strip().lower() == "none":
+                    col_has_summarize_none = True
 
             if in_measure and stripped.startswith("formatString:"):
                 has_format = True
@@ -212,11 +272,22 @@ def parse_tmdl_tables(
                             "prefer DIVIDE() to guard against zero denominator."
                         ),
                     })
+                if FILTER_ALL_RE.search(line_no_urls):
+                    findings.append({
+                        "rule": "PBI-M05",
+                        "severity": "warning",
+                        "file": str(tmdl_file),
+                        "message": (
+                            f"Measure '{table_name}.{cur_measure}' uses `FILTER(ALL(...))` full-table scan; "
+                            "prefer `CALCULATE(..., REMOVEFILTERS(...))` or `KEEPFILTERS(...)`."
+                        ),
+                    })
 
             if in_m_partition:
                 m_lines.append(line)
 
         flush_measure()
+        flush_column()
         tables[table_name] = {"measures": measures, "columns": columns}
 
         m_text = "\n".join(m_lines)
@@ -278,11 +349,67 @@ def validate_pbir_bindings(
     report_dir: Path,
     tables: Dict[str, Dict[str, Set[str]]],
     require_custom_theme: bool = False,
+    max_visuals_per_page: int = 15,
+    max_slicers_per_page: int = 3,
 ) -> Tuple[int, List[dict]]:
-    """Validate PBIR visual field bindings, pageOrder integrity, and optional customTheme."""
+    """Validate PBIR visual field bindings, pageOrder integrity, and design standards."""
     findings: List[dict] = []
     pages_dir = report_dir / "definition" / "pages"
     visual_files = sorted(pages_dir.rglob("visual.json")) if pages_dir.exists() else []
+
+    if pages_dir.exists():
+        for page_dir in sorted(p for p in pages_dir.iterdir() if p.is_dir()):
+            page_json = page_dir / "page.json"
+            page_label = page_dir.name
+            if page_json.exists():
+                pdata = json.loads(page_json.read_text(encoding="utf-8"))
+                display_name = str(pdata.get("displayName") or "")
+                raw_name = str(pdata.get("name") or "")
+                page_label = display_name or raw_name or page_dir.name
+                for label_field in (display_name, raw_name):
+                    if any(ch in label_field for ch in INVISIBLE_CHARS):
+                        findings.append({
+                            "rule": "PBI-R06",
+                            "severity": "warning",
+                            "file": str(page_json),
+                            "message": f"Page '{page_label}' contains invisible alignment characters (e.g. U+200E).",
+                        })
+                        break
+                if DEMO_PAGE_RE.search(display_name) or DEMO_PAGE_RE.search(raw_name):
+                    findings.append({
+                        "rule": "PBI-R06",
+                        "severity": "warning",
+                        "file": str(page_json),
+                        "message": f"Page '{page_label}' looks like an uncleaned demo/backup/temp page.",
+                    })
+
+            page_visuals = sorted(page_dir.rglob("visual.json"))
+            if len(page_visuals) > max_visuals_per_page:
+                findings.append({
+                    "rule": "PBI-R04",
+                    "severity": "warning",
+                    "file": str(page_json if page_json.exists() else page_dir),
+                    "message": (
+                        f"Page '{page_label}' has {len(page_visuals)} visuals "
+                        f"(exceeds recommended max {max_visuals_per_page})."
+                    ),
+                })
+
+            slicer_count = 0
+            for vf in page_visuals:
+                vdata = json.loads(vf.read_text(encoding="utf-8"))
+                if vdata.get("visual", {}).get("visualType") in {"slicer", "advancedSlicerVisual"}:
+                    slicer_count += 1
+            if slicer_count > max_slicers_per_page:
+                findings.append({
+                    "rule": "PBI-R05",
+                    "severity": "warning",
+                    "file": str(page_json if page_json.exists() else page_dir),
+                    "message": (
+                        f"Page '{page_label}' has {slicer_count} canvas slicers "
+                        f"(exceeds recommended max {max_slicers_per_page}; move low-frequency filters to Filter Pane)."
+                    ),
+                })
 
     for vf in visual_files:
         data = json.loads(vf.read_text(encoding="utf-8"))
@@ -339,6 +466,8 @@ def run_gate(
     rules_file: Optional[Path] = None,
     require_custom_theme: bool = False,
     fail_on_warning: bool = False,
+    max_visuals_per_page: int = 15,
+    max_slicers_per_page: int = 3,
 ) -> Tuple[dict, int]:
     """Run all PBIP quality gates and return (summary_dict, exit_code)."""
     target = pbip_path.expanduser().resolve()
@@ -358,7 +487,11 @@ def run_gate(
     custom_rules = load_custom_rules(rules_file.expanduser().resolve()) if rules_file else None
     tables, model_findings = parse_tmdl_tables(model_dirs[0], custom_rules=custom_rules)
     visual_count, report_findings = validate_pbir_bindings(
-        report_dirs[0], tables, require_custom_theme=require_custom_theme
+        report_dirs[0],
+        tables,
+        require_custom_theme=require_custom_theme,
+        max_visuals_per_page=max_visuals_per_page,
+        max_slicers_per_page=max_slicers_per_page,
     )
     all_findings = model_findings + report_findings
     errors = [f for f in all_findings if f["severity"] == "error"]

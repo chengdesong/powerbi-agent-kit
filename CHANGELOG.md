@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.2.0 (2026-12-06)
+
+- **Executable Design & Modeling Gate Rules (`pbi-kit gate`)**:
+  - `PBI-M04`: flags numeric Key / ID / Code / Year columns missing `summarizeBy: none`.
+  - `PBI-M05`: flags `FILTER(ALL(...))` full-table scan DAX anti-pattern.
+  - `PBI-R04`: enforces per-page visual count limit (`--max-visuals-per-page`, default `15`).
+  - `PBI-R05`: enforces per-page canvas slicer limit (`--max-slicers-per-page`, default `3`).
+  - `PBI-R06`: flags uncleaned `demo`/`backup`/`temp` page names and invisible Unicode alignment characters (`\u200e`).
+- **Design & Modeling Guides + Neutral Theme**: added `docs/report-design-and-ibcs.md`, `docs/modeling-and-dax-standards.md`, and `examples/saas-clean-theme.json`.
+- **Tests**: expanded to 21 offline unit tests.
+
+
 ## v0.1.0 (2026-12-06)
 
 - **Cross-platform `.pbix` inspector (`pbi-kit inspect`)**: extracts `Report/Layout` pages, visuals, field bindings, and filters with pure Python stdlib (`--layout-only`), plus optional `pbixray` DataModel extraction (Power Query M classification, relationships, DAX tables/columns/measures) and `data_source_audit.json`.

@@ -36,6 +36,18 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Exit with code 2 when warnings are found (not just errors)",
     )
+    p_gate.add_argument(
+        "--max-visuals-per-page",
+        type=int,
+        default=15,
+        help="Maximum visuals per page before emitting PBI-R04 warning (default: 15)",
+    )
+    p_gate.add_argument(
+        "--max-slicers-per-page",
+        type=int,
+        default=3,
+        help="Maximum canvas slicers per page before emitting PBI-R05 warning (default: 3)",
+    )
 
     p_inspect = sub.add_parser("inspect", help="Inspect a .pbix file (layout + optional DataModel extraction).")
     p_inspect.add_argument("--pbix", type=Path, required=True, help="Path to .pbix file")
@@ -69,6 +81,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             rules_file=args.rules_file,
             require_custom_theme=args.require_custom_theme,
             fail_on_warning=args.fail_on_warning,
+            max_visuals_per_page=args.max_visuals_per_page,
+            max_slicers_per_page=args.max_slicers_per_page,
         )
         print(json.dumps(summary, ensure_ascii=False, indent=2))
         return code

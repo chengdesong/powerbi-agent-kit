@@ -15,7 +15,7 @@ Use this skill when building, auditing, migrating, or verifying Power BI `.pbix`
    - Consult `docs/dax-to-sql-pitfalls.md` before translating DAX/M logic to SQL.
 
 2. **Author PBIP (`TMDL` + `PBIR`)**:
-   - Follow `docs/tmdl-pbir-cheatsheet.md` strictly: Tab indentation, `///` doc comments, `formatString` on every measure, `DIVIDE()` instead of raw `/`, and read-only SQL in M partitions.
+   - Follow `docs/tmdl-pbir-cheatsheet.md`, `docs/modeling-and-dax-standards.md` (Star Schema, `summarizeBy: none`, `DIVIDE()`, no `FILTER(ALL(...))`), and `docs/report-design-and-ibcs.md` (3-30-300 layout, `<=15` visuals/page, `<=3` canvas slicers/page). You can use `examples/saas-clean-theme.json` as a clean baseline theme.
 
 3. **Run Deterministic Quality Gate (Mandatory before handoff)**:
    - Run `pbi-kit gate <pbip_path>` (optionally with `--rules-file custom-rules.json`, `--require-custom-theme`, `--fail-on-warning`).

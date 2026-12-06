@@ -7,6 +7,7 @@ table DimDate
 	column Year
 		dataType: int64
 		formatString: 0
+		summarizeBy: none
 
 	partition DimDate = m
 		mode: import

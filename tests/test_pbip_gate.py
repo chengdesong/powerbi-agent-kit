@@ -162,6 +162,68 @@ class TestPbipGate(unittest.TestCase):
         code = cli_main(["gate", str(SAMPLE_PBIP / "Sales.pbip")])
         self.assertEqual(code, 0)
 
+    def test_pbi_m04_numeric_key_missing_summarize_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._copy_sample(tmp)
+            tmdl = proj / "Sales.SemanticModel" / "definition" / "tables" / "DimDate.tmdl"
+            tmdl.write_text(
+                "table DimDate\n\n\tcolumn Date\n\t\tdataType: dateTime\n\n\tcolumn Year\n\t\tdataType: int64\n\n\tcolumn CustomerKey\n\t\tdataType: int64\n\t\tsummarizeBy: none\n",
+                encoding="utf-8",
+            )
+            summary, code = run_gate(proj)
+        self.assertEqual(code, 0)
+        m04 = [f for f in summary["findings"] if f["rule"] == "PBI-M04"]
+        self.assertEqual(len(m04), 1)
+        self.assertIn("Year", m04[0]["message"])
+
+    def test_pbi_m05_filter_all_antipattern(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._copy_sample(tmp)
+            tmdl = proj / "Sales.SemanticModel" / "definition" / "tables" / "FactSales.tmdl"
+            tmdl.write_text(
+                tmdl.read_text(encoding="utf-8").split("\tpartition ")[0]
+                + "\n\t/// Slow calc\n\tmeasure 'All Sales' = CALCULATE([Total Revenue], FILTER(ALL(FactSales), FactSales[Revenue] > 0))\n\t\tformatString: #,0.0\n",
+                encoding="utf-8",
+            )
+            summary, code = run_gate(proj)
+        self.assertEqual(code, 0)
+        self.assertIn("PBI-M05", [f["rule"] for f in summary["findings"]])
+
+    def test_pbi_r04_r05_max_visuals_and_slicers_per_page(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._copy_sample(tmp)
+            vis_root = proj / "Sales.Report" / "definition" / "pages" / "overview" / "visuals"
+            for i in range(4):
+                vdir = vis_root / f"slicer_{i}"
+                vdir.mkdir(parents=True, exist_ok=True)
+                (vdir / "visual.json").write_text(
+                    json.dumps({"name": f"slicer_{i}", "visual": {"visualType": "slicer"}}),
+                    encoding="utf-8",
+                )
+            summary, code = run_gate(proj, max_visuals_per_page=4, max_slicers_per_page=3)
+        self.assertEqual(code, 0)
+        rules = {f["rule"] for f in summary["findings"]}
+        self.assertIn("PBI-R04", rules)
+        self.assertIn("PBI-R05", rules)
+
+    def test_pbi_r06_demo_page_and_invisible_chars(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._copy_sample(tmp)
+            pjson = proj / "Sales.Report" / "definition" / "pages" / "overview" / "page.json"
+            pdata = json.loads(pjson.read_text(encoding="utf-8"))
+            pdata["displayName"] = "\u200eDemo Backup Page"
+            pjson.write_text(json.dumps(pdata, ensure_ascii=False), encoding="utf-8")
+            summary, code = run_gate(proj)
+        self.assertEqual(code, 0)
+        r06 = [f for f in summary["findings"] if f["rule"] == "PBI-R06"]
+        self.assertEqual(len(r06), 2)
+
+    def test_saas_clean_theme_is_valid_json(self):
+        theme_path = REPO_ROOT / "examples" / "saas-clean-theme.json"
+        data = json.loads(theme_path.read_text(encoding="utf-8"))
+        self.assertEqual(data["name"], "SaaS_Clean_Theme")
+        self.assertEqual(data["background"], "#F8FAFC")
+
 
 if __name__ == "__main__":
     unittest.main()

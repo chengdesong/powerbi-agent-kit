@@ -57,9 +57,9 @@ Copy and paste this prompt into **Claude Code, Cursor, Codex, or Antigravity**:
 
 ```text
 Please install and configure powerbi-agent-kit from https://github.com/ryangucheng2022-sudo/powerbi-agent-kit:
-1. Run `pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"` and verify with `pbi-kit --version`.
-2. Register `SKILL.md`, `docs/`, and `templates/` from that repo as an available Power BI skill in my environment.
-3. Check my OS (Windows vs macOS/Linux) and tell me whether `pbi-kit dax` and `pbi-kit capture` will run natively on Windows or need an `--ssh-host` setup.
+1. Run `pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"` and verify with `pbi-kit --version` (on Windows, if `Scripts` is not on PATH, verify with `python -m pbi_kit --version`).
+2. Register `SKILL.md`, `docs/`, `templates/`, and `examples/saas-clean-theme.json` from that repo as a separate Power BI skill (do not overwrite any existing custom Power BI skill).
+3. Check my OS (Windows vs macOS/Linux) and `WIN_PBI_HOST`: on Windows keep `WIN_PBI_HOST` unset so `pbi-kit dax` / `pbi-kit capture` run natively; on macOS/Linux tell me how to pass `--ssh-host`.
 ```
 
 ### Option 2: One-Line Manual Install
@@ -88,11 +88,20 @@ pip install ".[pbix]"   # Full Edition (use `pip install .` for Lightweight Edit
 
 ```bash
 pbi-kit --version
+# Windows fallback if Python's Scripts folder is not on User PATH:
+python -m pbi_kit --version
+```
+
+**Install the AI Agent Skill via `skills.sh`** (optional, works alongside the `pip install` CLI above):
+
+```bash
+npx skills add ryangucheng2022-sudo/powerbi-agent-kit
 ```
 
 **Requirements (in plain words)**:
 - **Python 3.10 or newer** (Windows, macOS, or Linux).
 - Inspecting `.pbix` files, indexing PBIP, and running quality gates **do not** require Power BI Desktop. Power BI Desktop on Windows is **only** needed for live DAX reconciliation (`pbi-kit dax`) and automated screenshots (`pbi-kit capture`) — run directly on Windows, or over SSH from macOS/Linux.
+- On **Windows**, keep `WIN_PBI_HOST` unset so `dax`/`capture` run natively (setting `WIN_PBI_HOST` forces SSH mode even on Windows).
 
 ---
 
@@ -210,6 +219,7 @@ pbi-kit capture /path/to/MyProject --pages 2 --out ./screenshots
 ```
 
 > **Tips**:
+> - Before running `pbi-kit dax`, open the target PBIP in Power BI Desktop first so an active `msmdsrv.exe` port exists (`pbi-kit capture` launches Desktop automatically).
 > - `--expected-table` disambiguates when multiple Power BI Desktop windows are open simultaneously.
 > - `--pages 1` writes a single PNG to `--out`; `--pages N` (`N > 1`) writes `page_01.png` ... `page_0N.png` into the `--out` directory.
 

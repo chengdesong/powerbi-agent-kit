@@ -1,21 +1,34 @@
 ---
 name: powerbi-agent-kit
-description: Cross-platform Power BI engineering skill for AI agents. Supports CREATE, ENHANCE, MIGRATE, and REPAIR workflows across macOS/Linux (PBIP/TMDL/PBIR authoring, `pbi-kit map` line indexing, `pbi-kit inspect`, `pbi-kit gate`) and Windows Power BI Desktop over SSH (live DAX reconciliation + page-by-page screenshot verification), with strict 4-layer G1–G4 acceptance grading.
+description: "Cross-platform Power BI engineering skill for AI agents (Windows-native + macOS/Linux). Supports CREATE, ENHANCE, MIGRATE, and REPAIR workflows, PBIP (TMDL+PBIR) authoring with `pbi-kit map` line indexing, `.pbix` inspection (`pbi-kit inspect`), 14+ deterministic quality gates (`pbi-kit gate`), and automated DAX reconciliation (`pbi-kit dax`) plus screenshot verification (`pbi-kit capture`) with 4-layer G1–G4 acceptance grading."
 ---
 
 # powerbi-agent-kit — Agent Engineering Skill
 
 Use this skill when building, auditing, migrating, or repairing Power BI `.pbix` or `.pbip` projects.
 
+## Prerequisites & Environment Check
+
+Before running any workflow step:
+1. **Verify CLI**: run `pbi-kit --version`. On Windows, if `Scripts` is not on User PATH, fall back to `python -m pbi_kit --version`.
+2. **Install if missing**: guide the user to run:
+   - Full edition (with `.pbix` DataModel/DAX/M extraction): `pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"`
+   - Lightweight edition (PBIP + `.pbix` layout only): `pip install git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git`
+3. **Windows-native vs SSH mode**:
+   - On **Windows**, `pbi-kit dax` and `pbi-kit capture` run **natively** with zero SSH — **keep `WIN_PBI_HOST` unset** (setting it forces SSH mode even on Windows).
+   - On **macOS / Linux**, pass `--ssh-host <win-host>` or set `WIN_PBI_HOST=<win-host>` for `dax` / `capture`.
+4. **Desktop prerequisite**: `pbi-kit dax` requires Power BI Desktop to already be open with the target PBIP loaded (an active `msmdsrv.exe` port); `pbi-kit capture` launches Desktop automatically.
+5. **Coexistence**: if your environment already has an organization-specific Power BI skill, register `powerbi-agent-kit` in a separate skill directory rather than overwriting it.
+
 ## Core Principles
 
 1. **Inherit business semantics, not legacy technical debt**: when migrating a `.pbix` via `pbi-kit inspect`, extract business metrics and source lineage, but rebuild on a clean Star Schema + 3-30-300 layout rather than copying wide flat tables or 50-card grids.
 2. **Read-only data access**: Power Query M partitions and reconciliation queries must use read-only `SELECT` / `WITH` CTEs (`PBI-D01`) with zero plaintext credentials (`PBI-S01`).
 3. **Never misreport verification status**: distinguish strictly between the four delivery states:
-   - `Structure Passed`: passed `pbi-kit gate` (G1) only.
-   - `Runtime Pending`: synced to Windows, not yet refreshed/reconciled/screenshotted.
-   - `Failed`: any gate G1–G4 failed.
-   - `Verified`: all 4 gates G1–G4 passed with concrete evidence (DAX totals + screenshots).
+   - `STATIC_ONLY`: passed `pbi-kit gate` (G1) only.
+   - `CONDITIONAL_PASS`: G1 passed and Desktop runtime partially verified (e.g., DAX or screenshots pending/partial).
+   - `FAILED`: any gate G1–G4 failed.
+   - `FULL_PASS`: all 4 gates G1–G4 passed with concrete evidence (DAX totals + screenshots).
 
 ## Four Development Modes
 
@@ -31,9 +44,9 @@ Use this skill when building, auditing, migrating, or repairing Power BI `.pbix`
 | Gate | Layer | Tool / Check | Blocking Criterion |
 | :--- | :--- | :--- | :--- |
 | **G1** | **Structure & Design** | `pbi-kit gate <pbip_path>` (and `powerbi-report-author validate` if installed) | Any schema/binding error (`error_count > 0`) |
-| **G2** | **Data Accuracy** | Windows Desktop refresh + `scripts/win/remote_eval_dax.sh` vs source SQL | Refresh failure or DAX-vs-SQL discrepancy beyond tolerance |
+| **G2** | **Data Accuracy** | Windows Desktop refresh + `pbi-kit dax` (native on Windows, or `--ssh-host` / `WIN_PBI_HOST` on macOS/Linux) vs source SQL | Refresh failure or DAX-vs-SQL discrepancy beyond tolerance |
 | **G3** | **Business Logic** | Verify periods, exclusions, grain, and subtotals against Metric Contract | Totals or filter context contradict business definitions |
-| **G4** | **Visual & UX** | `scripts/win/remote_verify_pbip.sh` page-by-page screenshots + visual review | Error dialogs, truncated text, broken theme, or misleading axes |
+| **G4** | **Visual & UX** | `pbi-kit capture` page-by-page screenshots + visual review | Error dialogs, truncated text, broken theme, or misleading axes |
 
 ## 6-Step Agent Workflow
 

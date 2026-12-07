@@ -57,9 +57,9 @@
 
 ```text
 请帮我安装并配置 powerbi-agent-kit（仓库：https://github.com/ryangucheng2022-sudo/powerbi-agent-kit）：
-1. 运行 `pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"` 并用 `pbi-kit --version` 验证安装成功。
-2. 把该仓库的 `SKILL.md`、`docs/` 与 `templates/` 配置成我的 Power BI 技能。
-3. 检查我当前操作系统（Windows 还是 macOS/Linux），并告诉我后续 `pbi-kit dax` / `capture` 是本地直接跑还是需要配置 `--ssh-host`。
+1. 运行 `pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"` 并用 `pbi-kit --version` 验证安装成功（若 Windows 下 `Scripts` 未加入 PATH，可用 `python -m pbi_kit --version`）。
+2. 把该仓库的 `SKILL.md`、`docs/`、`templates/` 与 `examples/saas-clean-theme.json` 单独配置为一个 Power BI 技能（如已有自定义 Power BI 技能请勿覆盖）。
+3. 检查我当前操作系统（Windows 还是 macOS/Linux）及 `WIN_PBI_HOST`：Windows 本机保持 `WIN_PBI_HOST` 未设置即可原生运行 `pbi-kit dax` / `capture`；macOS/Linux 则提示我如何配置 `--ssh-host`。
 ```
 
 ### 方式二：一行命令手动安装
@@ -88,11 +88,20 @@ pip install ".[pbix]"   # 完整版（若只需轻量版，改为 pip install .�
 
 ```bash
 pbi-kit --version
+# Windows 下若 Python 的 Scripts 目录不在用户 PATH 中，可改用：
+python -m pbi_kit --version
+```
+
+**通过 `skills.sh` 一行安装 AI Agent 技能**（可选，配合上方 `pip install` 命令行工具使用）：
+
+```bash
+npx skills add ryangucheng2022-sudo/powerbi-agent-kit
 ```
 
 **环境要求（大白话）**：
 - 电脑装有 **Python 3.10 或更高版本**（Windows / macOS / Linux 均可）。
 - 拆解 `.pbix`、索引和体检 PBIP **不需要** Power BI Desktop；只有执行自动 DAX 对账（`pbi-kit dax`）和自动截图（`pbi-kit capture`）时，才需要 Windows 端装有 Power BI Desktop（Windows 本地直接运行，或从 macOS/Linux 通过 SSH 连接）。
+- **Windows 本机提示**：请保持 `WIN_PBI_HOST` 环境变量未设置，否则即使在 Windows 本机也会被强制切到 SSH 模式。
 
 ---
 
@@ -210,6 +219,7 @@ pbi-kit capture /path/to/MyProject --pages 2 --out ./screenshots
 ```
 
 > **提示**：
+> - 运行 `pbi-kit dax` 前，需先在 Power BI Desktop 中打开目标 PBIP（使本地存在活跃的 `msmdsrv.exe` 端口）；`pbi-kit capture` 会自动启动 Desktop。
 > - 当 Windows 同时打开多个 Power BI Desktop 窗口时，可通过 `--expected-table` 精确匹配目标模型。
 > - `--pages 1` 时 `--out` 为单个 PNG 文件路径；`--pages N`（`N > 1`）时会在 `--out` 目录下生成 `page_01.png` ... `page_0N.png`。
 

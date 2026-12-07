@@ -92,12 +92,6 @@ pbi-kit --version
 python -m pbi_kit --version
 ```
 
-**Install the AI Agent Skill via `skills.sh`** (optional, works alongside the `pip install` CLI above):
-
-```bash
-npx skills add ryangucheng2022-sudo/powerbi-agent-kit
-```
-
 **Requirements (in plain words)**:
 - **Python 3.10 or newer** (Windows, macOS, or Linux).
 - Inspecting `.pbix` files, indexing PBIP, and running quality gates **do not** require Power BI Desktop. Power BI Desktop on Windows is **only** needed for live DAX reconciliation (`pbi-kit dax`) and automated screenshots (`pbi-kit capture`) — run directly on Windows, or over SSH from macOS/Linux.

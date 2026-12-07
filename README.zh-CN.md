@@ -92,12 +92,6 @@ pbi-kit --version
 python -m pbi_kit --version
 ```
 
-**通过 `skills.sh` 一行安装 AI Agent 技能**（可选，配合上方 `pip install` 命令行工具使用）：
-
-```bash
-npx skills add ryangucheng2022-sudo/powerbi-agent-kit
-```
-
 **环境要求（大白话）**：
 - 电脑装有 **Python 3.10 或更高版本**（Windows / macOS / Linux 均可）。
 - 拆解 `.pbix`、索引和体检 PBIP **不需要** Power BI Desktop；只有执行自动 DAX 对账（`pbi-kit dax`）和自动截图（`pbi-kit capture`）时，才需要 Windows 端装有 Power BI Desktop（Windows 本地直接运行，或从 macOS/Linux 通过 SSH 连接）。

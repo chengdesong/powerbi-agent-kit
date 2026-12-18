@@ -11,9 +11,10 @@ Use this skill when building, auditing, migrating, or repairing Power BI `.pbix`
 
 Before running any workflow step:
 1. **Verify CLI**: run `pbi-kit --version`. On Windows, if `Scripts` is not on User PATH, fall back to `python -m pbi_kit --version`.
-2. **Install if missing** (from inside this skill package directory):
-   - Full edition (with `.pbix` DataModel/DAX/M extraction): `pip install ".[pbix]"`
-   - Lightweight edition (PBIP + `.pbix` layout only): `pip install .`
+2. **Install if missing**:
+   - Full edition (with `.pbix` DataModel/DAX/M extraction): `pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"`
+   - Lightweight edition (PBIP + `.pbix` layout only): `pip install git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git`
+   - Or inside a cloned directory: `pip install ".[pbix]"` / `pip install .`
 3. **Windows-native vs SSH mode**:
    - On **Windows**, `pbi-kit dax` and `pbi-kit capture` run **natively** with zero SSH — **keep `WIN_PBI_HOST` unset** (setting it forces SSH mode even on Windows).
    - On **macOS / Linux**, pass `--ssh-host <win-host>` or set `WIN_PBI_HOST=<win-host>` for `dax` / `capture`.
@@ -56,7 +57,7 @@ Before running any workflow step:
    - On `ENHANCE` / `REPAIR`: **always run `pbi-kit map <pbip_path> [--filter KW]` first** to get exact TMDL line numbers and page paths instead of reading unrelated files.
 3. **Design**: follow `docs/modeling-and-dax-standards.md` and `docs/report-design-and-ibcs.md`; use `examples/saas-clean-theme.json` as a neutral baseline theme if no corporate theme is provided.
 4. **Author PBIP**: follow `docs/tmdl-pbir-cheatsheet.md` (Tab indentation, `///` docs, `formatString`, `DIVIDE()`, `summarizeBy: none` on numeric keys/years).
-5. **Run G1 Gate**: `pbi-kit gate <pbip_path>` (optionally `--rules-file`, `--require-custom-theme`, `--fail-on-warning`). Must reach `status: "PASS"`.
+5. **Run G1 Gate & Package**: `pbi-kit gate <pbip_path>` (optionally `--rules-file`, `--require-custom-theme`, `--fail-on-warning`). Must reach `status: "PASS"`. Use `pbi-kit package <pbip_path> --out <bundle.zip>` when delivering PBIP files across OS boundaries to guarantee zero BOM/NUL/junk corruption.
 6. **Run G2–G4 in Power BI Desktop**:
    - **Windows (native)**: run `pbi-kit capture <pbip_path> --pages <N> --out ./out_dir` and `pbi-kit dax "EVALUATE ROW(\"Rev\", [Total Revenue])" --expected-table FactSales` directly.
    - **macOS / Linux (over SSH)**: set `export WIN_PBI_HOST=<your-windows-ssh-host>` (or pass `--ssh-host`) and run the same `pbi-kit capture` / `pbi-kit dax` commands.

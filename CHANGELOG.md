@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.5.0 (2026-12-18)
+
+- **Expanded PBIP static gates (`pbi-kit gate`)**:
+  - `PBI-P01` / `PBI-P02`: full PBIP project contract validation (`.pbip`, `definition.pbir`, `definition.pbism`, relative `/` paths, `resourcePackages`, `database.tmdl`/`model.tmdl` anchors) and file integrity checks (rejects UTF-8 BOM, NUL bytes, 0-byte files, OS junk `.DS_Store`/`. _*`, and malformed/double-serialized JSON).
+  - `PBI-D02` & `PBI-F01`: checks DAX reserved keyword `VAR` collisions across measures/UDFs and validates `functions.tmdl` (`compatibilityLevel >= 1702` and `///` docs).
+  - `PBI-H01` / `PBI-H02` / `PBI-H03`: validates HTML Content visuals (`publicCustomVisuals` registration, `queryState.content` role binding, and DOMPurify-blocked tags / external URLs in HTML measures).
+- **Clean ZIP packager & round-trip verifier (`pbi-kit package`)**: builds clean POSIX PBIP delivery ZIPs (excluding OS junk and `.pbi` transient cache/settings) and verifies CRC, gate status, and SHA-256 hash parity via isolated extraction.
+- **Tests**: expanded offline suite to 38 unit tests across `inspect`, `map`, `gate`, `package`, and `desktop`.
+
 ## v0.4.0 (2026-12-06)
 
 - **Windows-native Power BI Desktop support (`pbi-kit dax` & `pbi-kit capture`)**: Windows users can now run live DAX queries (`msmdsrv.exe`) and capture page-by-page Desktop screenshots natively via Python + PowerShell with zero SSH or Bash setup.

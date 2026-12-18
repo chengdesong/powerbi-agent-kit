@@ -223,6 +223,8 @@ pbi-kit capture /path/to/MyProject --pages 2 --out ./screenshots
 
 | Rule ID | Category | Severity | What It Checks |
 | :--- | :--- | :--- | :--- |
+| `PBI-P01` | Structure | `error` | Validates `.pbip`, `definition.pbir`, `definition.pbism`, relative `/` paths, `resourcePackages`, and TMDL anchors. |
+| `PBI-P02` | Integrity | `error` | Rejects OS junk (`.DS_Store`, `._*`), UTF-8 BOM, NUL bytes, 0-byte files, and malformed/double-serialized JSON. |
 | `PBI-M00` | Modeling | `error` | Semantic model `definition/tables` directory exists and contains `.tmdl` files. |
 | `PBI-M01` | Modeling | `error` / `warning` | Every TMDL `measure` declares `formatString` (`error`), and multi-line measures should not be empty (`warning`). |
 | `PBI-M02` | Modeling | `warning` | Detects `crossFilteringBehavior: bothDirections` (bidirectional filter propagation risk). |
@@ -230,6 +232,9 @@ pbi-kit capture /path/to/MyProject --pages 2 --out ./screenshots
 | `PBI-M04` | Modeling | `warning` | Flags numeric `Key` / `ID` / `Year` columns missing `summarizeBy: none`. |
 | `PBI-M05` | Modeling | `warning` | Detects `FILTER(ALL(...))` full-table scan anti-pattern inside DAX expressions. |
 | `PBI-D01` | Security | `error` | Blocks write/DDL SQL statements (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `CREATE`, `MERGE`, `TRUNCATE`, `EXEC`) in M partitions. |
+| `PBI-D02` | Modeling | `error` | Flags DAX reserved keywords used as `VAR` identifiers in measures or UDFs. |
+| `PBI-F01` | Modeling | `error` / `warning` | Validates `functions.tmdl` DAX UDFs (`compatibilityLevel >= 1702` and `///` doc comments). |
+| `PBI-H01`–`H03` | HTML Visual | `error` / `warning` | Checks `htmlContent*` `publicCustomVisuals` registration (`H01`), DOMPurify-safe measures (`H02`), and `queryState.content` binding (`H03`). |
 | `PBI-S01` | Security | `error` / `warning` | Flags hardcoded passwords/secrets (`error`) or inline credential/connection properties (`warning`) in M partitions. |
 | `PBI-R01` | Report | `error` | Verifies every PBIR visual field binding (`Column` / `Measure`) resolves to an existing table (and declared measure when applicable). |
 | `PBI-R02` | Report | `error` | Verifies every `pageOrder` entry in `pages.json` has a corresponding `page.json`. |
@@ -278,7 +283,7 @@ Copy or symlink [`SKILL.md`](SKILL.md), [`docs/`](docs/), and [`templates/`](tem
 
 ## Running Tests
 
-The unit test suite runs completely offline (31 tests across `inspect`, `map`, `gate`, and `desktop`) with no Windows host or Power BI Desktop required:
+The unit test suite runs completely offline (38 tests across `inspect`, `map`, `gate`, `package`, and `desktop`) with no Windows host or Power BI Desktop required:
 
 ```bash
 python3 -m unittest discover -s tests -v

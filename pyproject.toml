@@ -4,8 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "powerbi-agent-kit"
-version = "0.4.0"
-description = "Cross-platform Power BI toolkit & AI agent skill (Windows-native + macOS/Linux): inspect .pbix, lint & map PBIP (TMDL+PBIR), and automate DAX & screenshot verification"
+version = "0.5.0"
+description = "Cross-platform Power BI toolkit & AI agent skill (Windows-native + macOS/Linux): inspect .pbix, lint & map PBIP (TMDL+PBIR), package ZIPs, and automate DAX & screenshot verification"
+authors = [{ name = "ryan.song" }]
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

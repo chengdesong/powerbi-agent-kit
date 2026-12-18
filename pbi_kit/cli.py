@@ -13,6 +13,7 @@ from pbi_kit import __version__
 from pbi_kit.desktop import capture_pbip, eval_dax
 from pbi_kit.pbip_gate import run_gate
 from pbi_kit.pbip_map import map_pbip
+from pbi_kit.pbip_package import package_delivery_zip, verify_delivery_zip
 from pbi_kit.pbix_inspect import DEFAULT_TABLE_PATTERN, inspect_pbix
 
 
@@ -84,6 +85,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_cap.add_argument("--ssh-host", default=None, help="Windows SSH host alias (optional on Windows; falls back to WIN_PBI_HOST)")
     p_cap.add_argument("--workdir", default="C:/pbi-agent-work", help="Remote Windows workdir when using SSH")
     p_cap.add_argument("--timeout", type=int, default=90, help="Execution timeout in seconds")
+
+    p_pkg = sub.add_parser("package", help="Package a PBIP project into a clean ZIP and run round-trip SHA-256 verification (or verify an existing ZIP).")
+    p_pkg.add_argument("target", type=Path, help="PBIP project root directory (or .zip path with --verify-zip)")
+    p_pkg.add_argument("--out", type=Path, default=None, help="Output .zip file path when packaging")
+    p_pkg.add_argument("--verify-zip", action="store_true", help="Verify an existing delivery .zip instead of packaging")
+    p_pkg.add_argument("--source-dir", type=Path, default=None, help="Optional source PBIP project dir for SHA-256 comparison during --verify-zip")
+    p_pkg.add_argument("--include-cache", action="store_true", help="Include SemanticModel/.pbi/cache.abf")
+    p_pkg.add_argument("--report-out", type=Path, default=None, help="Optional path to write full JSON verification report with file manifest")
 
     return parser
 
@@ -158,6 +167,33 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 2
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0
+
+    if args.command == "package":
+        if args.verify_zip:
+            code, report = verify_delivery_zip(
+                args.target,
+                source_dir=args.source_dir,
+                include_cache=args.include_cache,
+            )
+        else:
+            if not args.out:
+                print(json.dumps({"status": "FAIL", "error": "--out is required when packaging a PBIP project"}, ensure_ascii=False, indent=2))
+                return 2
+            code, report = package_delivery_zip(
+                args.target,
+                args.out,
+                include_cache=args.include_cache,
+            )
+        if args.report_out:
+            rp = args.report_out.expanduser().resolve()
+            rp.parent.mkdir(parents=True, exist_ok=True)
+            rp.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        console = dict(report)
+        if args.report_out and "manifest" in console:
+            console["manifest_summary"] = f"{len(console['manifest'])} files (manifest written to {args.report_out})"
+            del console["manifest"]
+        print(json.dumps(console, ensure_ascii=False, indent=2))
+        return code
 
     return 2
 

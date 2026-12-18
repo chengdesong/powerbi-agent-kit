@@ -223,6 +223,8 @@ pbi-kit capture /path/to/MyProject --pages 2 --out ./screenshots
 
 | 规则编号 | 类别 | 级别 | 检查内容 |
 | :--- | :--- | :--- | :--- |
+| `PBI-P01` | 结构 | `error` | 校验 `.pbip`、`definition.pbir`、`definition.pbism`、相对 `/` 路径、`resourcePackages` 与 TMDL 结构锚点。 |
+| `PBI-P02` | 完整性 | `error` | 拦截 OS 垃圾文件（`.DS_Store`、`._*`）、UTF-8 BOM、NUL 字节、空文件及损坏或双重序列化 JSON。 |
 | `PBI-M00` | 建模 | `error` | 校验语义模型 `definition/tables` 目录是否存在且包含 `.tmdl` 文件。 |
 | `PBI-M01` | 建模 | `error` / `warning` | 每个 TMDL `measure` 必须声明 `formatString`（`error`），多行度量值不得为空（`warning`）。 |
 | `PBI-M02` | 建模 | `warning` | 检测双向筛选关系（`crossFilteringBehavior: bothDirections`）。 |
@@ -230,6 +232,9 @@ pbi-kit capture /path/to/MyProject --pages 2 --out ./screenshots
 | `PBI-M04` | 建模 | `warning` | 数值型 `Key` / `ID` / `Year` 列缺少 `summarizeBy: none`。 |
 | `PBI-M05` | 建模 | `warning` | 检测 DAX 中 `FILTER(ALL(...))` 全表扫描反模式。 |
 | `PBI-D01` | 安全 | `error` | 拦截 M 分区中的写入或 DDL SQL 语句（`INSERT`、`UPDATE`、`DELETE`、`DROP`、`ALTER`、`CREATE`、`MERGE`、`TRUNCATE`、`EXEC`）。 |
+| `PBI-D02` | 建模 | `error` | 拦截度量值或 UDF 中使用 DAX 保留关键字作为 `VAR` 变量名。 |
+| `PBI-F01` | 建模 | `error` / `warning` | 校验 `functions.tmdl` 中的 DAX UDF（需 `compatibilityLevel >= 1702` 与 `///` 注释）。 |
+| `PBI-H01`–`H03` | HTML 视觉 | `error` / `warning` | 校验 `htmlContent*` 的 `publicCustomVisuals` 注册（`H01`）、DOMPurify 安全度量值（`H02`）及 `queryState.content` 绑定（`H03`）。 |
 | `PBI-S01` | 安全 | `error` / `warning` | 拦截 M 分区中的硬编码密码/密钥（`error`）或内联凭据/连接属性（`warning`）。 |
 | `PBI-R01` | 报表 | `error` | 校验 PBIR 视觉对象引用的 `Column` / `Measure` 是否存在于对应模型表中。 |
 | `PBI-R02` | 报表 | `error` | 校验 `pages.json` 中 `pageOrder` 的每个页面均有对应的 `page.json`。 |
@@ -278,7 +283,7 @@ pbi-kit capture /path/to/MyProject --pages 2 --out ./screenshots
 
 ## 运行测试
 
-全部 31 项单元测试（覆盖 `inspect`、`map`、`gate`、`desktop`）均可完全离线运行，无需 Windows 主机或 Power BI Desktop：
+全部 38 项单元测试（覆盖 `inspect`、`map`、`gate`、`package`、`desktop`）均可完全离线运行，无需 Windows 主机或 Power BI Desktop：
 
 ```bash
 python3 -m unittest discover -s tests -v

@@ -224,6 +224,78 @@ class TestPbipGate(unittest.TestCase):
         self.assertEqual(data["name"], "SaaS_Clean_Theme")
         self.assertEqual(data["background"], "#F8FAFC")
 
+    def test_pbi_d02_dax_reserved_var_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._copy_sample(tmp)
+            tmdl = proj / "Sales.SemanticModel" / "definition" / "tables" / "FactSales.tmdl"
+            tmdl.write_text(
+                tmdl.read_text(encoding="utf-8").split("\tpartition ")[0]
+                + "\n\t/// Bad VAR\n\tmeasure 'Bad Var' =\n\t\tVAR TABLE = 10\n\t\tRETURN TABLE\n\t\tformatString: #,0\n",
+                encoding="utf-8",
+            )
+            summary, code = run_gate(proj)
+        self.assertEqual(code, 2)
+        self.assertIn("PBI-D02", [f["rule"] for f in summary["findings"]])
+
+    def test_pbi_f01_functions_tmdl_requires_compat_1702(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._copy_sample(tmp)
+            func = proj / "Sales.SemanticModel" / "definition" / "functions.tmdl"
+            func.write_text("function SafeRatio = (a, b) => DIVIDE(a, b)\n", encoding="utf-8")
+            summary, code = run_gate(proj)
+        self.assertEqual(code, 2)
+        f01 = [f for f in summary["findings"] if f["rule"] == "PBI-F01"]
+        self.assertEqual({f["severity"] for f in f01}, {"error", "warning"})
+
+    def test_pbi_h01_h02_h03_html_content_gates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._copy_sample(tmp)
+            tmdl = proj / "Sales.SemanticModel" / "definition" / "tables" / "FactSales.tmdl"
+            tmdl.write_text(
+                tmdl.read_text(encoding="utf-8").split("\tpartition ")[0]
+                + "\n\t/// Bad HTML\n\tmeasure 'HTML_Card' = \"<script>alert(1)</script><img src='https://evil.example/a.png'>\"\n\t\tformatString: @\n",
+                encoding="utf-8",
+            )
+            vis = proj / "Sales.Report" / "definition" / "pages" / "overview" / "visuals" / "html_vis" / "visual.json"
+            vis.parent.mkdir(parents=True, exist_ok=True)
+            vis.write_text(
+                json.dumps({
+                    "name": "html_vis",
+                    "visual": {
+                        "visualType": "htmlContentCustom",
+                        "query": {
+                            "queryState": {
+                                "values": {
+                                    "projections": [
+                                        {"field": {"Measure": {"Expression": {"SourceRef": {"Entity": "FactSales"}}, "Property": "HTML_Card"}}}
+                                    ]
+                                }
+                            }
+                        },
+                    },
+                }),
+                encoding="utf-8",
+            )
+            summary, code = run_gate(proj)
+        self.assertEqual(code, 2)
+        rules = {f["rule"] for f in summary["findings"]}
+        self.assertIn("PBI-H01", rules)
+        self.assertIn("PBI-H02", rules)
+        self.assertIn("PBI-H03", rules)
+
+    def test_pbi_p01_p02_encoding_and_structure_gates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._copy_sample(tmp)
+            (proj / ".DS_Store").write_bytes(b"junk")
+            pbir = proj / "Sales.Report" / "definition.pbir"
+            pbir.write_bytes(b"\xef\xbb\xbf" + pbir.read_bytes())
+            (proj / "Sales.SemanticModel" / "definition" / "database.tmdl").unlink()
+            summary, code = run_gate(proj)
+        self.assertEqual(code, 2)
+        rules = {f["rule"] for f in summary["findings"]}
+        self.assertIn("PBI-P01", rules)
+        self.assertIn("PBI-P02", rules)
+
 
 if __name__ == "__main__":
     unittest.main()

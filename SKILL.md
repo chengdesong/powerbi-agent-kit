@@ -12,8 +12,8 @@ Use this skill when building, auditing, migrating, or repairing Power BI `.pbix`
 Before running any workflow step:
 1. **Verify CLI**: run `pbi-kit --version`. On Windows, if `Scripts` is not on User PATH, fall back to `python -m pbi_kit --version`.
 2. **Install if missing**:
-   - Full edition (with `.pbix` DataModel/DAX/M extraction): `pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"`
-   - Lightweight edition (PBIP + `.pbix` layout only): `pip install git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git`
+   - Full edition (with `.pbix` DataModel/DAX/M extraction): `pip install "powerbi-agent-kit[pbix] @ git+https://github.com/chengdesong/powerbi-agent-kit.git"`
+   - Lightweight edition (PBIP + `.pbix` layout only): `pip install git+https://github.com/chengdesong/powerbi-agent-kit.git`
    - Or inside a cloned directory: `pip install ".[pbix]"` / `pip install .`
 3. **Windows-native vs SSH mode**:
    - On **Windows**, `pbi-kit dax` and `pbi-kit capture` run **natively** with zero SSH — **keep `WIN_PBI_HOST` unset** (setting it forces SSH mode even on Windows).

@@ -1,7 +1,7 @@
 # powerbi-agent-kit
 
-[![CI](https://github.com/ryangucheng2022-sudo/powerbi-agent-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/ryangucheng2022-sudo/powerbi-agent-kit/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/ryangucheng2022-sudo/powerbi-agent-kit)](https://github.com/ryangucheng2022-sudo/powerbi-agent-kit/releases)
+[![CI](https://github.com/chengdesong/powerbi-agent-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/chengdesong/powerbi-agent-kit/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/chengdesong/powerbi-agent-kit)](https://github.com/chengdesong/powerbi-agent-kit/releases)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -56,8 +56,8 @@ Reverse-engineer `.pbix` workbooks without opening Desktop, develop and index **
 Copy and paste this prompt into **Claude Code, Cursor, Codex, or Antigravity**:
 
 ```text
-Please install and configure powerbi-agent-kit from https://github.com/ryangucheng2022-sudo/powerbi-agent-kit:
-1. Run `pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"` and verify with `pbi-kit --version` (on Windows, if `Scripts` is not on PATH, verify with `python -m pbi_kit --version`).
+Please install and configure powerbi-agent-kit from https://github.com/chengdesong/powerbi-agent-kit:
+1. Run `pip install "powerbi-agent-kit[pbix] @ git+https://github.com/chengdesong/powerbi-agent-kit.git"` and verify with `pbi-kit --version` (on Windows, if `Scripts` is not on PATH, verify with `python -m pbi_kit --version`).
 2. Register `SKILL.md`, `docs/`, `templates/`, and `examples/saas-clean-theme.json` from that repo as a separate Power BI skill (do not overwrite any existing custom Power BI skill).
 3. Check my OS (Windows vs macOS/Linux) and `WIN_PBI_HOST`: on Windows keep `WIN_PBI_HOST` unset so `pbi-kit dax` / `pbi-kit capture` run natively; on macOS/Linux tell me how to pass `--ssh-host`.
 ```
@@ -67,19 +67,19 @@ Please install and configure powerbi-agent-kit from https://github.com/ryanguche
 - **Full Edition (Recommended)** — unlocks full `.pbix` DataModel, DAX measure, and Power Query M extraction (plus all PBIP development, linting, and Desktop verification features):
 
 ```bash
-pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"
+pip install "powerbi-agent-kit[pbix] @ git+https://github.com/chengdesong/powerbi-agent-kit.git"
 ```
 
 - **Lightweight Edition (Zero extra dependencies)** — use this if you only lint/map PBIP projects or only need `.pbix` page layouts (`--layout-only`) without installing `pbixray`:
 
 ```bash
-pip install git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git
+pip install git+https://github.com/chengdesong/powerbi-agent-kit.git
 ```
 
 ### Option 3: Download Full Repository (includes design docs, templates, examples & `SKILL.md`)
 
 ```bash
-git clone https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git
+git clone https://github.com/chengdesong/powerbi-agent-kit.git
 cd powerbi-agent-kit
 pip install ".[pbix]"   # Full Edition (use `pip install .` for Lightweight Edition)
 ```
@@ -269,6 +269,26 @@ Copy or symlink [`SKILL.md`](SKILL.md), [`docs/`](docs/), and [`templates/`](tem
 2. Author against [`templates/report-spec-template.md`](templates/report-spec-template.md) and [`docs/report-design-and-ibcs.md`](docs/report-design-and-ibcs.md).
 3. Enforce `pbi-kit gate --fail-on-warning` after every edit (G1).
 4. Execute `pbi-kit dax` (G2) and `pbi-kit capture` (G3) natively on Windows or via `--ssh-host` on macOS/Linux.
+
+---
+
+## Companion Visual Studio: BI Blocks
+
+`powerbi-agent-kit` pairs with [**bi-blocks**](https://github.com/chengdesong/bi-blocks) ([Live Web Playground](https://chengdesong.github.io/bi-blocks/)) as a complementary two-repo Power BI open-source workflow:
+
+- **`bi-blocks` (Studio & Compiler)** — visual 0→1 authoring from messy Excel/CSV spreadsheets, 6 commercial templates × 6 themes, and interactive 16:9 offline preview.
+- **`powerbi-agent-kit` (Agent Skill & Verification Kit)** — binary `.pbix` reverse-engineering, line-accurate AI Agent editing (`map` + `SKILL.md`), enterprise CI gates (`gate`), and live Power BI Desktop DAX & screenshot verification (`dax` + `capture`).
+
+```bash
+# 1. Compile messy spreadsheets into a gated PBIP project with BI Blocks
+node dist-cli/bi-blocks.mjs build sales.xlsx --out ./SalesBI --strict
+
+# 2. Run enterprise Star Schema, DAX & security gates with powerbi-agent-kit
+pbi-kit gate ./SalesBI --fail-on-warning
+
+# 3. Verify live DAX truth & capture Desktop screenshots (Windows native or --ssh-host)
+pbi-kit capture ./SalesBI --pages 2 --out ./verify_shots
+```
 
 ---
 

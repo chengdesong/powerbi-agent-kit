@@ -1,7 +1,7 @@
 # powerbi-agent-kit
 
-[![CI](https://github.com/ryangucheng2022-sudo/powerbi-agent-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/ryangucheng2022-sudo/powerbi-agent-kit/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/ryangucheng2022-sudo/powerbi-agent-kit)](https://github.com/ryangucheng2022-sudo/powerbi-agent-kit/releases)
+[![CI](https://github.com/chengdesong/powerbi-agent-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/chengdesong/powerbi-agent-kit/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/chengdesong/powerbi-agent-kit)](https://github.com/chengdesong/powerbi-agent-kit/releases)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -56,8 +56,8 @@
 直接把下面这段话发给 **Claude Code / Cursor / Codex / Antigravity**：
 
 ```text
-请帮我安装并配置 powerbi-agent-kit（仓库：https://github.com/ryangucheng2022-sudo/powerbi-agent-kit）：
-1. 运行 `pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"` 并用 `pbi-kit --version` 验证安装成功（若 Windows 下 `Scripts` 未加入 PATH，可用 `python -m pbi_kit --version`）。
+请帮我安装并配置 powerbi-agent-kit（仓库：https://github.com/chengdesong/powerbi-agent-kit）：
+1. 运行 `pip install "powerbi-agent-kit[pbix] @ git+https://github.com/chengdesong/powerbi-agent-kit.git"` 并用 `pbi-kit --version` 验证安装成功（若 Windows 下 `Scripts` 未加入 PATH，可用 `python -m pbi_kit --version`）。
 2. 把该仓库的 `SKILL.md`、`docs/`、`templates/` 与 `examples/saas-clean-theme.json` 单独配置为一个 Power BI 技能（如已有自定义 Power BI 技能请勿覆盖）。
 3. 检查我当前操作系统（Windows 还是 macOS/Linux）及 `WIN_PBI_HOST`：Windows 本机保持 `WIN_PBI_HOST` 未设置即可原生运行 `pbi-kit dax` / `capture`；macOS/Linux 则提示我如何配置 `--ssh-host`。
 ```
@@ -67,19 +67,19 @@
 - **完整版（推荐）**：能完整拆解 `.pbix` 里的数据表、DAX 公式和 Power Query 取数脚本，同时包含全部 PBIP 开发、检查与验收功能：
 
 ```bash
-pip install "powerbi-agent-kit[pbix] @ git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git"
+pip install "powerbi-agent-kit[pbix] @ git+https://github.com/chengdesong/powerbi-agent-kit.git"
 ```
 
 - **轻量版（零额外依赖）**：如果你只做 PBIP 检查/开发，或只需要看 `.pbix` 页面结构（`--layout-only`），不装 `pbixray` 也能用：
 
 ```bash
-pip install git+https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git
+pip install git+https://github.com/chengdesong/powerbi-agent-kit.git
 ```
 
 ### 方式三：下载完整仓库（含规范文档、模板、示例工程与 `SKILL.md`）
 
 ```bash
-git clone https://github.com/ryangucheng2022-sudo/powerbi-agent-kit.git
+git clone https://github.com/chengdesong/powerbi-agent-kit.git
 cd powerbi-agent-kit
 pip install ".[pbix]"   # 完整版（若只需轻量版，改为 pip install .）
 ```
@@ -269,6 +269,26 @@ pbi-kit capture /path/to/MyProject --pages 2 --out ./screenshots
 2. 依据 [`templates/report-spec-template.md`](templates/report-spec-template.md) 与 [`docs/report-design-and-ibcs.md`](docs/report-design-and-ibcs.md) 设计与编码。
 3. 每次改动后运行 `pbi-kit gate --fail-on-warning`（G1 门禁）。
 4. 在 Windows 原生或通过 `--ssh-host` 调用 `pbi-kit dax`（G2）与 `pbi-kit capture`（G3）完成实机验收。
+
+---
+
+## 配套可视化工作台：BI Blocks（报表积木）
+
+`powerbi-agent-kit` 与 [**bi-blocks**](https://github.com/chengdesong/bi-blocks)（[在线 Web Playground](https://chengdesong.github.io/bi-blocks/?lang=zh)）组成互补的双仓 Power BI 开源工作流：
+
+- **`bi-blocks`（可视化工作台与编译器）**：适合从杂乱 Excel/CSV 0→1 可视化搭建报表、套用 6 套商业模板×6 套主题，并做 16:9 真实数据离线预览。
+- **`powerbi-agent-kit`（Agent 技能与真机验收套件）**：适合二进制 `.pbix` 逆向拆解、AI Agent 精确改码（`map` + `SKILL.md`）、企业级 CI 门禁（`gate`），以及 Power BI Desktop 真机 DAX 对账与多页截图验收（`dax` + `capture`）。
+
+```bash
+# 1. 用 BI Blocks 将脏表格编译为通过静态门禁的 PBIP 工程
+node dist-cli/bi-blocks.mjs build sales.xlsx --out ./SalesBI --strict
+
+# 2. 用 powerbi-agent-kit 运行企业级星型模型、DAX 与安全门禁
+pbi-kit gate ./SalesBI --fail-on-warning
+
+# 3. 执行真机 DAX 对账与多页截图验收（Windows 原生或 --ssh-host）
+pbi-kit capture ./SalesBI --pages 2 --out ./verify_shots
+```
 
 ---
 
